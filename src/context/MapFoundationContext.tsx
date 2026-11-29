@@ -56,12 +56,16 @@ function detectLocalExplorer(): boolean {
 
 export function MapFoundationProvider({ children }: { children: ReactNode }) {
   const [foundationId, setFoundationIdState] = useState<MapFoundationId>(
-    readStoredFoundation,
+    DEFAULT_MAP_FOUNDATION_ID,
   );
-  const [explorerEnabled, setExplorerEnabled] = useState(detectLocalExplorer);
+  const [explorerEnabled, setExplorerEnabled] = useState(false);
 
   useEffect(() => {
-    if (detectLocalExplorer()) return;
+    setFoundationIdState(readStoredFoundation());
+    if (detectLocalExplorer()) {
+      setExplorerEnabled(true);
+      return;
+    }
     let cancelled = false;
     void fetch("/api/demo/status")
       .then((r) => r.json())

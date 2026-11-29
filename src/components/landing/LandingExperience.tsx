@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AiAssistantBar } from "@/components/ai/AiAssistantBar";
 import { PortDetailPanel } from "@/components/port/PortDetailPanel";
@@ -89,6 +90,7 @@ function LandingExperienceInner() {
     clearHover,
   } = useMapInteraction();
   const urlHydratedRef = useRef(false);
+  const vesselHydratedRef = useRef(false);
 
   const mapPorts = useMemo(() => {
     const byId = new Map<string, Port>();
@@ -196,6 +198,13 @@ function LandingExperienceInner() {
     urlHydratedRef.current = true;
     void runQuery(q, vessels);
   }, [isLoading, vessels, runQuery]);
+
+  useEffect(() => {
+    if (vesselHydratedRef.current || isLoading || vessels.length === 0) return;
+    const vesselId = new URL(window.location.href).searchParams.get("vessel");
+    vesselHydratedRef.current = true;
+    if (vesselId) selectVessel(vesselId);
+  }, [isLoading, vessels, selectVessel]);
 
   // Recalculate corridor relevance when live AIS snapshot updates (not per frame)
   useEffect(() => {
@@ -411,6 +420,15 @@ function LandingExperienceInner() {
         hasActiveSearch={searchActive}
         onCheckPrice={() => beginCommercial("price")}
         onMakeReservation={() => beginCommercial("reservation")}
+        projectCargoHref={
+          selectedVessel
+            ? `/project-cargo/requests/new?vessel=${encodeURIComponent(selectedVessel.id)}${
+                searchActive && search.origin && search.destination
+                  ? `&origin=${encodeURIComponent(search.origin.id)}&destination=${encodeURIComponent(search.destination.id)}&q=${encodeURIComponent(search.originalQuery || "")}`
+                  : ""
+              }`
+            : undefined
+        }
       />
 
       <PortDetailPanel
@@ -425,8 +443,14 @@ function LandingExperienceInner() {
 
       {searchChromeVisible ? <DemoOperatorControls variant="map" /> : null}
       {searchChromeVisible ? (
-        <div className="pointer-events-auto absolute bottom-4 left-4 z-30">
+        <div className="pointer-events-auto absolute bottom-4 left-4 z-30 flex items-center gap-2">
           <AppearanceToggle />
+          <Link
+            href="/project-cargo"
+            className="rounded-full border border-white/10 bg-black/45 px-2.5 py-1 text-[10px] text-slate-200"
+          >
+            Project cargo
+          </Link>
         </div>
       ) : null}
       {searchChromeVisible ? <VisualThemeToggle /> : null}

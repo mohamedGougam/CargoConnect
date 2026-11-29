@@ -27,6 +27,7 @@ interface VesselDetailPanelProps {
   hasActiveSearch?: boolean;
   onCheckPrice?: () => void;
   onMakeReservation?: () => void;
+  projectCargoHref?: string;
 }
 
 export function VesselDetailPanel({
@@ -39,6 +40,7 @@ export function VesselDetailPanel({
   hasActiveSearch = false,
   onCheckPrice,
   onMakeReservation,
+  projectCargoHref,
 }: VesselDetailPanelProps) {
   if (!vessel) {
     return (
@@ -173,6 +175,14 @@ export function VesselDetailPanel({
           }
         />
       </DetailSection>
+
+      {projectCargoHref ? (
+        <DetailSection title="Project cargo">
+          <a href={projectCargoHref} className="text-[12px] text-teal-200 underline-offset-2 hover:underline">
+            Use this vessel in a project-cargo request
+          </a>
+        </DetailSection>
+      ) : null}
 
       {onCheckPrice && onMakeReservation ? (
         <CommercialDrawerActions

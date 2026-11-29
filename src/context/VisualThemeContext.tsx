@@ -55,15 +55,19 @@ function detectLocalExplorer(): boolean {
 }
 
 export function VisualThemeProvider({ children }: { children: ReactNode }) {
-  const [themeId, setThemeIdState] = useState<VisualThemeId>(readStoredTheme);
-  const [explorerEnabled, setExplorerEnabled] = useState(detectLocalExplorer);
+  const [themeId, setThemeIdState] = useState<VisualThemeId>(DEFAULT_VISUAL_THEME_ID);
+  const [explorerEnabled, setExplorerEnabled] = useState(false);
 
   useEffect(() => {
     applyThemeCssVars(document.documentElement, resolveVisualTheme(themeId));
   }, [themeId]);
 
   useEffect(() => {
-    if (detectLocalExplorer()) return;
+    setThemeIdState(readStoredTheme());
+    if (detectLocalExplorer()) {
+      setExplorerEnabled(true);
+      return;
+    }
     let cancelled = false;
     void fetch("/api/demo/status")
       .then((r) => r.json())

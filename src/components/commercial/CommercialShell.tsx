@@ -104,6 +104,9 @@ export function CommercialShell({
                 </span>
               </span>
             ) : null}
+            <Link href="/project-cargo" className="cc-nav-chip">
+              Project cargo
+            </Link>
             <Link href="/commercial/requests" className="cc-nav-chip">
               Requests
             </Link>

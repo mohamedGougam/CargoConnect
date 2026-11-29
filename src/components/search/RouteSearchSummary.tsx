@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useId, useRef, useState } from "react";
 import type { Port, VesselType } from "@/domain/models";
 import type { RouteSearchState } from "@/domain/search/types";
@@ -237,6 +238,12 @@ export function RouteSearchSummary({
           Relevance is based on route, vessel and AIS signals. Commercial
           availability requires confirmation.
         </p>
+        <Link
+          href={`/project-cargo/requests/new?origin=${encodeURIComponent(search.origin.id)}&destination=${encodeURIComponent(search.destination.id)}&q=${encodeURIComponent(search.originalQuery || "")}`}
+          className="text-[10px] text-teal-200/90 underline-offset-2 hover:underline"
+        >
+          Save project-cargo request
+        </Link>
       </div>
     </div>
   );
