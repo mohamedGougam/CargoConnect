@@ -25,6 +25,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${manrope.variable} ${fraunces.variable} h-full antialiased`}
       data-cc-ui="night"
+      suppressHydrationWarning
     >
       <body
         className="h-full overflow-y-auto font-sans"
@@ -32,6 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           backgroundColor: "var(--cc-page, #071018)",
           color: "var(--cc-page-fg, #e8eef5)",
         }}
+        suppressHydrationWarning
       >
         <UiAppearanceProvider>{children}</UiAppearanceProvider>
       </body>

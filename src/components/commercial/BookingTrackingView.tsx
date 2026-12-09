@@ -245,6 +245,25 @@ export function BookingTrackingView({ bookingId }: { bookingId: string }) {
     ];
   }, [data]);
 
+  async function checkVessel() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `/api/commercial/bookings/${bookingId}/tracking/observe`,
+        { method: "POST" },
+      );
+      const json = (await res.json()) as { error?: string; message?: string };
+      if (!res.ok) throw new Error(json.error ?? "Could not check the vessel");
+      setMessage(json.message ?? "Position check finished");
+      await reload();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not check the vessel");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function startTracking() {
     setBusy(true);
     setError(null);
@@ -423,7 +442,22 @@ export function BookingTrackingView({ bookingId }: { bookingId: string }) {
       <p className="mb-1 text-xs text-slate-500">
         Live tracking source: {data.liveTrackingSource ?? "Development AIS feed"}
       </p>
-      <p className="mb-4 text-xs text-amber-100/70">{data.aisLicensingNote}</p>
+      <p className="mb-2 text-xs text-amber-100/70">{data.aisLicensingNote}</p>
+      <p className="mb-4 text-xs text-amber-100/80">
+        Continuous background monitoring is unavailable while CargoConnect is
+        sleeping. A position check runs only when you request it and the
+        application is awake.
+      </p>
+      {exec && exec.status !== "COMPLETED" ? (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void checkVessel()}
+          className="mb-4 rounded-full border border-white/15 px-4 py-2 text-xs font-semibold text-slate-100 disabled:opacity-40"
+        >
+          Check vessel now
+        </button>
+      ) : null}
       {error ? <p className="mb-2 text-sm text-rose-200">{error}</p> : null}
       {message ? <p className="mb-2 text-sm text-teal-200">{message}</p> : null}
 

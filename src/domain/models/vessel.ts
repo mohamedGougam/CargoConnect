@@ -23,7 +23,8 @@ export type VesselStatus = "underway" | "at_anchor" | "moored" | "unknown";
 
 /**
  * Canonical vessel domain model.
- * UI consumes this shape; live AIS maps into it after normalization.
+ * Providers normalize into this shape. Map markers use type for shape,
+ * and status, speed, heading and course for movement color and direction.
  */
 export interface Vessel {
   id: string;

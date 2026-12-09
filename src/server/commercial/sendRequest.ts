@@ -388,9 +388,6 @@ function validateReadyRequest(request: CommercialRequest): string | null {
   if (!request.recipient) {
     return "Select a commercial recipient or enter a destination email before sending";
   }
-  if (!request.recipient.email?.trim()) {
-    return "Destination recipient email is required before sending";
-  }
   if (!request.aiDraft?.subject?.trim() || !request.aiDraft?.body?.trim()) {
     return "A reviewed subject and message are required before sending";
   }

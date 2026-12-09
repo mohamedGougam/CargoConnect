@@ -1,3 +1,4 @@
+import type { AccountProfile, AccountType } from "@/domain/account/types";
 import type {
   AcceptedCommercialSnapshot,
   Booking,
@@ -53,6 +54,9 @@ export interface StoredUser {
   fullName: string;
   companyName?: string;
   phone?: string;
+  /** Marketplace account type. Null for commercial accounts created before this field. */
+  accountType?: AccountType | null;
+  profile?: AccountProfile | null;
   /** ISO timestamp when email was verified; null/undefined = unverified. */
   emailVerifiedAt?: string | null;
   createdAt: string;
@@ -234,6 +238,8 @@ export interface UserRepository {
   findByEmail(email: string): Promise<StoredUser | undefined>;
   findById(id: string): Promise<StoredUser | undefined>;
   create(user: StoredUser): Promise<StoredUser>;
+  update(user: StoredUser): Promise<StoredUser | undefined>;
+  updatePassword(userId: string, passwordHash: string, updatedAt: string): Promise<void>;
   markEmailVerified(userId: string, verifiedAt: string): Promise<StoredUser | undefined>;
 }
 

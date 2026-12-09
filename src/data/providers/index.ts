@@ -15,8 +15,8 @@ export {
  * Factory for maritime data sources.
  * UI never imports sample/live modules directly — only this factory.
  *
- * Default is always sample unless NEXT_PUBLIC_MARITIME_DATA_MODE is live|composite.
- * AISStream credentials are server-only; missing credentials cause API fallback.
+ * Default is composite. Sample vessels are not an operational fallback.
+ * AISStream credentials stay on the server. A missing key returns an empty vessel list.
  */
 export function createMaritimeDataProvider(
   kind: DataProviderKind = resolveProviderKind(),

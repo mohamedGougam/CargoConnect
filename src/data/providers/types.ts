@@ -1,4 +1,5 @@
 import type { MaritimeRoute, Port, Vessel } from "@/domain/models";
+import type { AisFeedStatus } from "@/lib/maritime/aisFeed";
 
 /**
  * Abstraction over maritime data sources.
@@ -13,6 +14,7 @@ export interface MaritimeDataProvider {
    * Must never claim commercial licensing for AISStream prototype feeds.
    */
   readonly statusLabel: string;
+  readFeedStatus?(): AisFeedStatus;
   getVessels(options?: MaritimeViewportQuery): Promise<Vessel[]>;
   getPorts(options?: MaritimeViewportQuery): Promise<Port[]>;
   getRoutes(): Promise<MaritimeRoute[]>;

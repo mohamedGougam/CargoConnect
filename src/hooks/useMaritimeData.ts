@@ -2,13 +2,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MaritimeRoute, Port, Vessel } from "@/domain/models";
-import {
-  getMaritimeDataProvider,
-  createMaritimeDataProvider,
-} from "@/data/providers";
+import { createMaritimeDataProvider } from "@/data/providers";
 import type { MaritimeViewportQuery } from "@/data/providers/types";
-import { SAMPLE_STATUS_LABEL } from "@/data/providers/types";
 import { getClientMaritimeMode } from "@/lib/config/maritimeMode";
+import {
+  LIVE_VESSEL_UNAVAILABLE_MESSAGE,
+  type AisFeedStatus,
+} from "@/lib/maritime/aisFeed";
 
 export interface MapViewportState {
   west: number;
@@ -24,6 +24,8 @@ export interface MaritimeDataset {
   routes: MaritimeRoute[];
   isDemonstrationData: boolean;
   statusLabel: string;
+  feed: AisFeedStatus;
+  feedReady: boolean;
   isLoading: boolean;
   error: string | null;
   /** Report map camera so live modes fetch viewport AIS. */
@@ -33,13 +35,17 @@ export interface MaritimeDataset {
 const DEFAULT_POLL_MS = 10_000;
 const VIEWPORT_DEBOUNCE_MS = 400;
 
-function mergeVessels(prev: Vessel[], next: Vessel[]): Vessel[] {
-  if (next.length === 0) return prev;
-  const byId = new Map(prev.map((v) => [v.id, v]));
-  for (const v of next) byId.set(v.id, v);
-  // Drop vessels far outside current next set when we have a fresh viewport payload
-  // Keep merge soft: prefer next list as authority for this viewport.
-  return next.length >= Math.min(5, prev.length) ? next : Array.from(byId.values());
+const UNAVAILABLE_FEED: AisFeedStatus = {
+  source: "none",
+  availability: "unavailable",
+  lastUpdate: null,
+};
+
+function operationalProvider() {
+  const mode = getClientMaritimeMode();
+  return mode === "live"
+    ? createMaritimeDataProvider("live")
+    : createMaritimeDataProvider("composite");
 }
 
 /**
@@ -50,8 +56,10 @@ export function useMaritimeData(): MaritimeDataset {
   const [vessels, setVessels] = useState<Vessel[]>([]);
   const [ports, setPorts] = useState<Port[]>([]);
   const [routes, setRoutes] = useState<MaritimeRoute[]>([]);
-  const [isDemonstrationData, setIsDemonstrationData] = useState(true);
-  const [statusLabel, setStatusLabel] = useState(SAMPLE_STATUS_LABEL);
+  const [isDemonstrationData, setIsDemonstrationData] = useState(false);
+  const [statusLabel, setStatusLabel] = useState("");
+  const [feed, setFeed] = useState<AisFeedStatus>(UNAVAILABLE_FEED);
+  const [feedReady, setFeedReady] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -60,52 +68,45 @@ export function useMaritimeData(): MaritimeDataset {
   const loadGen = useRef(0);
 
   const load = useCallback(async (isInitial: boolean) => {
-    const mode = getClientMaritimeMode();
     const gen = ++loadGen.current;
     if (isInitial) {
       setIsLoading(true);
       setError(null);
     }
     try {
-      const provider = getMaritimeDataProvider();
+      const provider = operationalProvider();
       const vp = viewportRef.current ?? undefined;
-      const [nextVessels, nextPorts, nextRoutes] = await Promise.all([
+      const [nextVessels, nextPorts] = await Promise.all([
         provider.getVessels(vp),
         provider.getPorts(vp),
-        provider.getRoutes(),
       ]);
       if (gen !== loadGen.current) return;
-      setVessels((prev) =>
-        mode === "sample" ? nextVessels : mergeVessels(prev, nextVessels),
+      const nextFeed = provider.readFeedStatus?.() ?? UNAVAILABLE_FEED;
+      const aisVessels = nextVessels.filter(
+        (vessel) => vessel.meta?.source === "AISSTREAM",
       );
+      setVessels(aisVessels);
       setPorts(nextPorts);
-      setRoutes(nextRoutes);
-      setIsDemonstrationData(provider.isDemonstrationData);
-      setStatusLabel(provider.statusLabel);
+      setRoutes([]);
+      setIsDemonstrationData(false);
+      setFeed(nextFeed);
+      setStatusLabel(
+        nextFeed.availability === "unavailable"
+          ? LIVE_VESSEL_UNAVAILABLE_MESSAGE
+          : provider.statusLabel,
+      );
+      setFeedReady(true);
+      setError(null);
     } catch (err) {
       if (gen !== loadGen.current) return;
-      const message = err instanceof Error ? err.message : "Failed to load maritime data";
-      if (message === "LIVE_FALLBACK_TO_SAMPLE" || mode === "live" || mode === "composite") {
-        try {
-          const sample = createMaritimeDataProvider("sample");
-          const [nextVessels, nextPorts, nextRoutes] = await Promise.all([
-            sample.getVessels(),
-            sample.getPorts(),
-            sample.getRoutes(),
-          ]);
-          if (gen !== loadGen.current) return;
-          setVessels(nextVessels);
-          setPorts(nextPorts);
-          setRoutes(nextRoutes);
-          setIsDemonstrationData(true);
-          setStatusLabel(SAMPLE_STATUS_LABEL);
-          setError(null);
-        } catch (inner) {
-          setError(inner instanceof Error ? inner.message : message);
-        }
-      } else {
-        setError(message);
-      }
+      setVessels([]);
+      setRoutes([]);
+      setIsDemonstrationData(false);
+      setFeed(UNAVAILABLE_FEED);
+      setStatusLabel(LIVE_VESSEL_UNAVAILABLE_MESSAGE);
+      setFeedReady(true);
+      setError(null);
+      void err;
     } finally {
       if (gen === loadGen.current && isInitial) setIsLoading(false);
     }
@@ -113,8 +114,6 @@ export function useMaritimeData(): MaritimeDataset {
 
   const setMapViewport = useCallback(
     (viewport: MapViewportState) => {
-      const mode = getClientMaritimeMode();
-      if (mode === "sample") return;
       viewportRef.current = {
         minLon: viewport.west,
         minLat: viewport.south,
@@ -133,11 +132,8 @@ export function useMaritimeData(): MaritimeDataset {
 
   useEffect(() => {
     let cancelled = false;
-    const mode = getClientMaritimeMode();
     const pollMs =
-      mode === "sample"
-        ? 0
-        : Number(process.env.NEXT_PUBLIC_MARITIME_POLL_INTERVAL_MS) || DEFAULT_POLL_MS;
+      Number(process.env.NEXT_PUBLIC_MARITIME_POLL_INTERVAL_MS) || DEFAULT_POLL_MS;
 
     const runInitial = () => {
       void load(true);
@@ -170,6 +166,8 @@ export function useMaritimeData(): MaritimeDataset {
     routes,
     isDemonstrationData,
     statusLabel,
+    feed,
+    feedReady,
     isLoading,
     error,
     setMapViewport,

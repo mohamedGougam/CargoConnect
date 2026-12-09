@@ -10,6 +10,22 @@ export function hasDatabaseUrl(): boolean {
 }
 
 /**
+ * Neon connection strings include `channel_binding=require`. postgres.js forwards
+ * unknown query parameters as startup options, and Postgres rejects that parameter.
+ * SSL stays on through `sslmode=require`.
+ */
+export function databaseUrlForClient(url: string): string {
+  const trimmed = url.trim();
+  try {
+    const parsed = new URL(trimmed);
+    parsed.searchParams.delete("channel_binding");
+    return parsed.toString();
+  } catch {
+    return trimmed;
+  }
+}
+
+/**
  * Lazy Postgres client. Does not connect at import/build time.
  *
  * Recommended production settings (Render / serverless-friendly):
@@ -27,7 +43,7 @@ export function getDb() {
     const max = clampInt(process.env.DB_POOL_MAX, 5, 1, 20);
     const idleTimeout = clampInt(process.env.DB_IDLE_TIMEOUT_SECONDS, 20, 5, 120);
     const connectTimeout = clampInt(process.env.DB_CONNECT_TIMEOUT_SECONDS, 10, 2, 60);
-    client = postgres(url, {
+    client = postgres(databaseUrlForClient(url), {
       max,
       idle_timeout: idleTimeout,
       connect_timeout: connectTimeout,

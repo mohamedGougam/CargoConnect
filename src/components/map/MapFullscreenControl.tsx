@@ -22,7 +22,13 @@ export function MapFullscreenControl({
           onClick={onExit}
           aria-label="Exit full screen"
           title="Exit full screen"
-          className="pointer-events-auto flex items-center gap-1.5 rounded-full border border-white/15 bg-[rgba(8,16,28,0.88)] px-3 py-1.5 text-[11px] font-medium text-slate-100 shadow-[0_8px_24px_rgba(0,0,0,0.28)] backdrop-blur-md transition hover:border-white/30 hover:text-white"
+          className="pointer-events-auto flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium shadow-[var(--cc-chrome-shadow,0_8px_24px_rgba(0,0,0,0.28))] backdrop-blur-md transition hover:opacity-80"
+          style={{
+            borderColor: "var(--cc-chrome-border, rgba(255,255,255,0.15))",
+            background: "var(--cc-glass, rgba(8,16,28,0.88))",
+            color: "var(--cc-title, #e8eef5)",
+          }}
+          suppressHydrationWarning
         >
           <FullscreenExitIcon />
           <span>Exit full screen</span>
@@ -38,7 +44,9 @@ export function MapFullscreenControl({
         onClick={onEnter}
         aria-label="Enter full screen"
         title="Full screen"
-          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-[color:var(--cc-chrome-border,rgba(255,255,255,0.12))] bg-[color:var(--cc-glass,rgba(8,16,28,0.82))] text-slate-200 shadow-[var(--cc-chrome-shadow,0_8px_24px_rgba(0,0,0,0.28))] backdrop-blur-[10px] transition hover:border-[color:color-mix(in_srgb,var(--cc-teal,#5eead4)_35%,transparent)] hover:text-white"
+          className="pointer-events-auto flex h-9 w-9 items-center justify-center rounded-full border border-[color:var(--cc-chrome-border,rgba(255,255,255,0.12))] bg-[color:var(--cc-glass,rgba(8,16,28,0.82))] shadow-[var(--cc-chrome-shadow,0_8px_24px_rgba(0,0,0,0.28))] backdrop-blur-[10px] transition hover:border-[color:color-mix(in_srgb,var(--cc-teal,#5eead4)_35%,transparent)]"
+          style={{ color: "var(--cc-title, #e8eef5)" }}
+          suppressHydrationWarning
       >
         <FullscreenEnterIcon />
       </button>

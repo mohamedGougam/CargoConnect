@@ -1,14 +1,17 @@
-# Render Blueprint — always-on CargoConnect (live AIS prototype)
+# Render Blueprint — CargoConnect on the free web tier.
 # Docs: docs/RENDER_DEPLOY.md
 #
-# Use plan: starter (or higher) for reliable AIS WebSocket.
-# Free plan sleeps when idle and will drop the AISStream connection.
+# Free web services sleep after 15 idle minutes. That drops the in-memory AIS
+# cache. Do not add a keep-alive. Set the workspace spend limit to $0 in the
+# Render dashboard so bandwidth above the included 5 GB suspends the service
+# instead of billing. Blueprint sync does not delete an existing cron service:
+# suspend or delete cargo-connect-shipment-observation in the dashboard.
 
 services:
   - type: web
     name: cargo-connect
     runtime: node
-    plan: starter
+    plan: free
     region: frankfurt
     branch: master
     buildCommand: npm install && npm run build
@@ -22,8 +25,11 @@ services:
         value: composite
       - key: MARITIME_DATA_MODE
         value: composite
+      # AISStream has no confirmed public-display permission. Leave this off
+      # until a feed with display rights is connected. The map then stays empty
+      # and shows the existing availability message.
       - key: AISSTREAM_ENABLED
-        value: "true"
+        value: "false"
       - key: AISSTREAM_API_KEY
         sync: false
       - key: NEXT_PUBLIC_MAP_STYLE_URL
@@ -31,12 +37,15 @@ services:
       - key: NEXT_PUBLIC_MARITIME_POLL_INTERVAL_MS
         value: "10000"
       - key: MARITIME_DIAGNOSTICS_ENABLED
-        value: "true"
-      # Demo persistence — PostgreSQL intentionally deferred
+        value: "false"
+      # Business records require PostgreSQL. Do not deploy this change until
+      # DATABASE_URL is set and migrations have been applied. AIS positions stay in memory.
       - key: DEMO_MODE
         value: "true"
       - key: COMMERCIAL_STORE
-        value: memory
+        value: postgres
+      - key: DATABASE_URL
+        sync: false
       # Required for login/signup session cookies (generate a random ≥32 char secret)
       - key: AUTH_SECRET
         sync: false
@@ -57,6 +66,8 @@ services:
         value: log
       - key: SHIPMENT_OBSERVATION_INTERVAL_SECONDS
         value: "300"
+      # Kept so an operator can still call the protected observation route.
+      # There is no scheduled cron on the free plan.
       - key: SHIPMENT_OBSERVATION_JOB_SECRET
         sync: false
       - key: DEMO_RESET_SECRET
@@ -64,22 +75,3 @@ services:
       # Optional Eastern Med bbox (default is already this region)
       # - key: AISSTREAM_BBOXES
       #   value: '[[[30.0,22.0],[41.5,37.0]]]'
-  # External cron — does not run an in-process loop inside the web service.
-  # Calls the protected observation endpoint every 5 minutes.
-  - type: cron
-    name: cargo-connect-shipment-observation
-    runtime: node
-    plan: starter
-    region: frankfurt
-    branch: master
-    schedule: "*/5 * * * *"
-    buildCommand: npm install
-    startCommand: >-
-      node -e "const u=process.env.CRON_TARGET_URL;const s=process.env.SHIPMENT_OBSERVATION_JOB_SECRET;if(!u||!s){console.error('missing CRON_TARGET_URL or secret');process.exit(1)}fetch(u,{method:'POST',headers:{Authorization:'Bearer '+s}}).then(async r=>{const t=await r.text();console.log(r.status,t.slice(0,500));process.exit(r.ok?0:1)}).catch(e=>{console.error(e.message);process.exit(1)})"
-    envVars:
-      - key: NODE_VERSION
-        value: "20"
-      - key: CRON_TARGET_URL
-        sync: false
-      - key: SHIPMENT_OBSERVATION_JOB_SECRET
-        sync: false

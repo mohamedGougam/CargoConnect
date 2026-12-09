@@ -3,6 +3,10 @@ import bcrypt from "bcryptjs";
 import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
 import {
+  isAccountType,
+  type AccountType,
+} from "@/domain/account/types";
+import {
   createUser,
   findUserByEmail,
   findUserById,
@@ -18,6 +22,7 @@ export interface SessionUser {
   fullName: string;
   companyName?: string;
   phone?: string;
+  accountType?: AccountType | null;
   /** ISO timestamp when verified; null = not verified. */
   emailVerifiedAt: string | null;
 }
@@ -48,6 +53,7 @@ export function publicUser(user: StoredUser): SessionUser {
     fullName: user.fullName,
     companyName: user.companyName,
     phone: user.phone,
+    accountType: user.accountType ?? null,
     emailVerifiedAt: user.emailVerifiedAt ?? null,
   };
 }
@@ -69,6 +75,7 @@ export async function signupUser(input: {
   password: string;
   companyName?: string;
   phone?: string;
+  accountType?: AccountType | null;
 }): Promise<{ user: SessionUser } | { error: string }> {
   const email = input.email.trim().toLowerCase();
   const fullName = input.fullName.trim();
@@ -78,6 +85,9 @@ export async function signupUser(input: {
   }
   if (!input.password || input.password.length < 8) {
     return { error: "Password must be at least 8 characters" };
+  }
+  if (input.accountType != null && !isAccountType(input.accountType)) {
+    return { error: "Choose an account type" };
   }
 
   const existing = await findUserByEmail(email);
@@ -91,6 +101,8 @@ export async function signupUser(input: {
     fullName,
     companyName: input.companyName?.trim() || undefined,
     phone: input.phone?.trim() || undefined,
+    accountType: input.accountType ?? null,
+    profile: null,
     emailVerifiedAt: null,
   });
 
@@ -106,16 +118,25 @@ export async function signupUser(input: {
 export async function loginUser(input: {
   email: string;
   password: string;
-}): Promise<{ user: SessionUser } | { error: string }> {
+  /** When set, the stored account type must match. Selection never changes the account. */
+  accountType?: AccountType | null;
+}): Promise<{ user: SessionUser } | { error: string; code?: "ACCOUNT_TYPE" | "CREDENTIALS" }> {
   const email = input.email.trim().toLowerCase();
   const user = await findUserByEmail(email);
   if (!user) {
-    // Constant-ish work
     await hashPassword(input.password);
-    return { error: "Invalid email or password" };
+    return { error: "Invalid email or password", code: "CREDENTIALS" };
   }
   const ok = await verifyPassword(input.password, user.passwordHash);
-  if (!ok) return { error: "Invalid email or password" };
+  if (!ok) return { error: "Invalid email or password", code: "CREDENTIALS" };
+  if (input.accountType) {
+    if (user.accountType !== input.accountType) {
+      return {
+        error: "This account is not registered with the selected account type.",
+        code: "ACCOUNT_TYPE",
+      };
+    }
+  }
   return { user: publicUser(user) };
 }
 

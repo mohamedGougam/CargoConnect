@@ -37,6 +37,21 @@ export async function createUser(
   return getRepositories().users.create(record);
 }
 
+export async function updateUser(user: StoredUser): Promise<StoredUser | undefined> {
+  return getRepositories().users.update(user);
+}
+
+export async function updateUserPassword(
+  userId: string,
+  passwordHash: string,
+): Promise<void> {
+  await getRepositories().users.updatePassword(
+    userId,
+    passwordHash,
+    new Date().toISOString(),
+  );
+}
+
 export async function saveIntent(intent: PendingCommercialIntent): Promise<void> {
   await getRepositories().intents.save(intent);
 }

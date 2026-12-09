@@ -105,21 +105,32 @@ html.cc-drawer-open .maplibregl-ctrl-bottom-left {
 
 .maplibregl-ctrl-group button {
   background-color: transparent !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
+  border-color: var(--cc-chrome-border, rgba(255, 255, 255, 0.08)) !important;
 }
 
 .maplibregl-ctrl-group button + button {
-  border-top: 1px solid rgba(255, 255, 255, 0.08) !important;
+  border-top: 1px solid var(--cc-chrome-border, rgba(255, 255, 255, 0.08)) !important;
 }
 
 .maplibregl-ctrl-group button span {
   filter: invert(1) brightness(1.1);
 }
 
+[data-cc-ui="day"] .maplibregl-ctrl-group button span {
+  filter: none;
+}
+
 .maplibregl-ctrl-attrib {
-  background: rgba(8, 16, 28, 0.55) !important;
-  color: rgba(226, 232, 240, 0.7) !important;
+  background: color-mix(in srgb, var(--cc-page, #071018) 72%, transparent) !important;
+  color: var(--cc-muted, rgba(226, 232, 240, 0.7)) !important;
   font-size: 10px !important;
+}
+
+.cc-float-panel {
+  background: color-mix(in srgb, var(--cc-page, #071018) 92%, transparent);
+  color: var(--cc-title, #e8eef5);
+  border: 1px solid var(--cc-chrome-border, rgba(255, 255, 255, 0.12));
+  box-shadow: var(--cc-chrome-shadow, 0 6px 18px rgba(0, 0, 0, 0.25));
 }
 
 .maplibregl-ctrl-attrib a {

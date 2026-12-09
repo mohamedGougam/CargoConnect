@@ -264,7 +264,7 @@ export async function resolveMapFoundationStyle(
       return buildOpenFreeMapEnglishLabeledStyle(OPENFREEMAP_STYLE_FIORD);
     case "openfreemap-premium-proof":
       if (wantsDaySea) {
-        // Liberty land + day maritime water — clearer daytime premium blue sea.
+        // Liberty land with muted day maritime water and stone land.
         return buildOpenFreeMapDayViewStyle(OPENFREEMAP_STYLE_LIBERTY);
       }
       return buildOpenFreeMapPremiumProofStyle();
@@ -298,7 +298,7 @@ export async function buildOpenFreeMapDayViewStyle(
 }
 
 /**
- * Bright maritime day: rich blue water, soft land, restrained roads.
+ * Muted maritime day: blue-gray water, warm stone land, quiet boundaries.
  * Overlay layers remain CargoConnect-owned.
  */
 export function applyDayViewMaritimeOverrides(
@@ -306,6 +306,10 @@ export function applyDayViewMaritimeOverrides(
 ): StyleSpecification {
   const next = structuredClone(style);
   next.name = "CargoConnect Day View (OFM)";
+  const ocean = "#8ea0ab";
+  const land = "#e6e0d4";
+  const stone = "#ddd4c6";
+  const label = "#3e4c59";
 
   for (const layer of next.layers ?? []) {
     const id = layer.id;
@@ -313,97 +317,127 @@ export function applyDayViewMaritimeOverrides(
     layer.paint = paint as typeof layer.paint;
 
     if (layer.type === "background") {
-      paint["background-color"] = "#7eb6d9";
+      paint["background-color"] = "#e4ddd0";
       continue;
     }
 
-    if (id === "water" || id === "waterway") {
+    if (id === "natural_earth" || layer.type === "raster") {
+      paint["raster-opacity"] = 0.04;
+      continue;
+    }
+
+    if (
+      id === "water" ||
+      id === "waterway" ||
+      id.startsWith("water_") ||
+      id.startsWith("waterway")
+    ) {
+      if (id.includes("name") || layer.type === "symbol") {
+        paint["text-color"] = label;
+        paint["text-halo-color"] = "rgba(232, 236, 238, 0.85)";
+        paint["text-halo-width"] = 1.1;
+        paint["text-opacity"] = 0.72;
+        continue;
+      }
       if (layer.type === "fill") {
-        paint["fill-color"] = "#1a7bb8";
+        paint["fill-color"] = ocean;
         paint["fill-opacity"] = 1;
       }
       if (layer.type === "line") {
-        paint["line-color"] = "#156fa8";
-        paint["line-opacity"] = 0.9;
+        paint["line-color"] = "#7d929e";
+        paint["line-opacity"] = 0.55;
       }
       continue;
     }
 
-    if (id === "water_name" || id.startsWith("water_name")) {
-      paint["text-color"] = "rgba(255, 255, 255, 0.72)";
-      paint["text-halo-color"] = "rgba(12, 74, 110, 0.55)";
-      paint["text-halo-width"] = 1.2;
-      continue;
-    }
-
-    if (id.startsWith("landuse_") || id.startsWith("landcover_")) {
+    if (id === "land" || id === "landcover" || id === "landuse") {
       if (layer.type === "fill") {
-        paint["fill-opacity"] = 0.55;
-        paint["fill-color"] = "#e8e2d4";
-      }
-      continue;
-    }
-
-    if (id === "landcover" || id === "landuse") {
-      if (layer.type === "fill") {
-        paint["fill-opacity"] = 0.5;
-      }
-      continue;
-    }
-
-    if (id === "building") {
-      if (layer.type === "fill") {
-        paint["fill-opacity"] = 0.35;
-        paint["fill-color"] = "#d4cfc4";
-        paint["fill-outline-color"] = "#c4bfb4";
-      }
-      continue;
-    }
-
-    if (id.startsWith("boundary_")) {
-      if (layer.type === "line") {
-        paint["line-color"] = "rgba(71, 85, 105, 0.35)";
-        paint["line-opacity"] = 0.45;
-        paint["line-width"] = 0.7;
+        paint["fill-color"] = id === "land" ? land : stone;
+        paint["fill-opacity"] = id === "land" ? 1 : 0.42;
       }
       continue;
     }
 
     if (
-      id.startsWith("highway_") ||
-      id.startsWith("railway") ||
-      id.startsWith("road_") ||
-      id.startsWith("aeroway")
+      id.startsWith("landuse_") ||
+      id.startsWith("landcover_") ||
+      id === "park" ||
+      id.startsWith("park") ||
+      id.includes("grass") ||
+      id.includes("wood") ||
+      id.includes("scrub")
     ) {
-      if (layer.type === "line") {
-        paint["line-opacity"] = 0.22;
-      }
-      if (layer.type === "symbol") {
-        paint["icon-opacity"] = 0.15;
-        paint["text-opacity"] = 0.2;
-      }
       if (layer.type === "fill") {
-        paint["fill-opacity"] = 0.12;
+        paint["fill-color"] = stone;
+        paint["fill-opacity"] = 0.38;
       }
       continue;
     }
 
-    if (id.startsWith("place_")) {
+    if (id === "building" || id.startsWith("building")) {
+      if (layer.type === "fill") {
+        paint["fill-opacity"] = 0.28;
+        paint["fill-color"] = "#d4cdc2";
+        paint["fill-outline-color"] = "#c9c1b6";
+      }
+      continue;
+    }
+
+    if (id.startsWith("boundary") || id.includes("boundary")) {
+      if (layer.type === "line") {
+        paint["line-color"] = "rgba(120, 113, 108, 0.28)";
+        paint["line-opacity"] = 0.4;
+        paint["line-width"] = 0.6;
+      }
+      continue;
+    }
+
+    if (
+      id.startsWith("highway") ||
+      id.startsWith("railway") ||
+      id.startsWith("road") ||
+      id.startsWith("aeroway") ||
+      id.startsWith("transportation")
+    ) {
+      if (layer.type === "line") {
+        paint["line-opacity"] = 0.12;
+        paint["line-color"] = "#b7aea4";
+      }
+      if (layer.type === "symbol") {
+        paint["icon-opacity"] = 0.08;
+        paint["text-opacity"] = 0.12;
+      }
+      if (layer.type === "fill") {
+        paint["fill-opacity"] = 0.08;
+      }
+      continue;
+    }
+
+    if (id.includes("hillshade") || layer.type === "hillshade") {
+      paint["hillshade-exaggeration"] = 0.08;
+      paint["hillshade-shadow-color"] = "#c4bdb2";
+      paint["hillshade-highlight-color"] = "#f4f1ea";
+      continue;
+    }
+
+    if (id.startsWith("place") || id.startsWith("poi") || id.includes("label")) {
       if (layer.type === "symbol") {
         const quiet =
           id.includes("suburb") ||
           id.includes("village") ||
           id.includes("other") ||
-          id.includes("town");
-        paint["text-opacity"] = quiet ? 0.35 : 0.7;
-        paint["text-color"] = "rgba(30, 41, 59, 0.85)";
-        paint["text-halo-color"] = "rgba(255, 255, 255, 0.75)";
-        paint["icon-opacity"] = 0.4;
+          id.includes("town") ||
+          id.includes("neighbourhood") ||
+          id.includes("hamlet");
+        paint["text-opacity"] = quiet ? 0.28 : 0.62;
+        paint["text-color"] = label;
+        paint["text-halo-color"] = "rgba(244, 241, 235, 0.88)";
+        paint["text-halo-width"] = 1.1;
+        paint["icon-opacity"] = quiet ? 0.15 : 0.35;
         if (quiet && layer.minzoom == null) {
-          layer.minzoom = 7.5;
+          layer.minzoom = 8;
         }
       }
-      continue;
     }
   }
 

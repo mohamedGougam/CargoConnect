@@ -61,7 +61,9 @@ interface MemoryShape {
   audits: AuditEvent[];
 }
 
-const memory: MemoryShape = {
+const memory: MemoryShape = ((globalThis as typeof globalThis & {
+  __ccCommercialMemory?: MemoryShape;
+}).__ccCommercialMemory ??= {
   users: [],
   verificationTokens: [],
   intents: [],
@@ -88,7 +90,7 @@ const memory: MemoryShape = {
   claimPreparations: [],
   claimEvidenceItems: [],
   audits: [],
-};
+});
 
 export function createMemoryRepositories(): CommercialRepositories {
   return {
@@ -104,8 +106,31 @@ export function createMemoryRepositories(): CommercialRepositories {
         memory.users.push({
           ...user,
           emailVerifiedAt: user.emailVerifiedAt ?? null,
+          accountType: user.accountType ?? null,
+          profile: user.profile ?? null,
         });
-        return user;
+        return memory.users[memory.users.length - 1];
+      },
+      async update(user) {
+        const idx = memory.users.findIndex((item) => item.id === user.id);
+        if (idx < 0) return undefined;
+        const current = memory.users[idx];
+        memory.users[idx] = {
+          ...current,
+          fullName: user.fullName,
+          companyName: user.companyName,
+          phone: user.phone,
+          accountType: user.accountType ?? null,
+          profile: user.profile ?? null,
+          updatedAt: user.updatedAt,
+        };
+        return memory.users[idx];
+      },
+      async updatePassword(userId, passwordHash, updatedAt) {
+        const user = memory.users.find((item) => item.id === userId);
+        if (!user) return;
+        user.passwordHash = passwordHash;
+        user.updatedAt = updatedAt;
       },
       async markEmailVerified(userId, verifiedAt) {
         const user = memory.users.find((u) => u.id === userId);

@@ -13,8 +13,8 @@ export interface PlanningCatalogue {
 }
 
 /**
- * The MVP planning catalogue is the demonstration set already used by the map.
- * It is not a licensed live schedule, AIS or freight feed.
+ * Project-cargo planning catalogue. It is not shown on the maritime map
+ * and it is not a licensed live AIS, schedule or freight feed.
  */
 export function loadPlanningCatalogue(now = new Date().toISOString()): PlanningCatalogue {
   return {

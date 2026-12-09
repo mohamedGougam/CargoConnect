@@ -9,13 +9,22 @@ let cachedMode: string | null = null;
 export type CommercialPersistenceMode = "memory" | "postgres";
 
 /**
- * Persistence selection (actual supported modes):
- * - COMMERCIAL_STORE=memory or NODE_ENV=test → in-memory
- * - DATABASE_URL set or COMMERCIAL_PERSISTENCE=postgres → Postgres
- * - otherwise → in-memory (demo / local without Postgres)
+ * Persistence selection:
+ * - Tests stay in memory unless COMMERCIAL_STORE=postgres.
+ * - Production requires PostgreSQL. It does not accept in-memory business records.
+ * - Local development uses PostgreSQL when DATABASE_URL is set and memory is not explicit.
  *
- * There is no active JSON file commercial store. COMMERCIAL_DATA_DIR is unused.
+ * AIS vessel positions are not stored here.
  */
+export class PersistenceRequiredError extends Error {
+  readonly code = "PERSISTENCE_UNAVAILABLE";
+
+  constructor() {
+    super("PostgreSQL is required for business data in production.");
+    this.name = "PersistenceRequiredError";
+  }
+}
+
 export function getRepositories(): CommercialRepositories {
   const mode = resolveMode();
   if (cached && cachedMode === mode) return cached;
@@ -34,13 +43,30 @@ export function isDemoPersistenceMode(): boolean {
 }
 
 function resolveMode(): CommercialPersistenceMode {
-  if (process.env.COMMERCIAL_STORE === "memory" || process.env.NODE_ENV === "test") {
-    return "memory";
+  if (process.env.NODE_ENV === "test") {
+    return process.env.COMMERCIAL_STORE === "postgres" ? "postgres" : "memory";
   }
-  if (hasDatabaseUrl() || process.env.COMMERCIAL_PERSISTENCE === "postgres") {
+  if (process.env.NODE_ENV === "production") {
+    if (process.env.COMMERCIAL_STORE === "memory" || !hasDatabaseUrl()) {
+      throw new PersistenceRequiredError();
+    }
+    return "postgres";
+  }
+  if (process.env.COMMERCIAL_STORE === "memory") return "memory";
+  if (
+    hasDatabaseUrl() ||
+    process.env.COMMERCIAL_STORE === "postgres" ||
+    process.env.COMMERCIAL_PERSISTENCE === "postgres"
+  ) {
     return "postgres";
   }
   return "memory";
+}
+
+/** Drop the cached repository after a process restart is simulated in tests. */
+export function clearRepositoryCache(): void {
+  cached = null;
+  cachedMode = null;
 }
 
 export async function resetCommercialStoreForTests(): Promise<void> {

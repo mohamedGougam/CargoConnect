@@ -9,5 +9,5 @@ export function getClientMaritimeMode(): MaritimeDataMode {
 
 export function parseMaritimeMode(value: string | undefined): MaritimeDataMode {
   if (value === "live" || value === "composite" || value === "sample") return value;
-  return "sample";
+  return "composite";
 }

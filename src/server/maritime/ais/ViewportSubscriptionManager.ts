@@ -16,7 +16,12 @@ import {
 import { seedAisBoxes } from "../geo/regions";
 
 const DEBOUNCE_MS = 750;
+/** AISStream closes the socket if subscriptions are replaced faster than once a second. */
+const MIN_SUBSCRIPTION_INTERVAL_MS = 1_200;
 const MAX_ACTIVE_BOXES = 12;
+/** How long a viewer's area stays subscribed after their last poll. */
+const VIEWPORT_TTL_MS = 90_000;
+const MAX_VIEWPORT_SLOTS = 8;
 
 export interface ViewportInterest {
   west: number;
@@ -46,9 +51,12 @@ export class ViewportSubscriptionManager {
   private lastViewport: LngLatBounds | null = null;
   private lastZoom: number | null = null;
   private debounceTimer: ReturnType<typeof setTimeout> | null = null;
-  private pendingInterest: ViewportInterest | null = null;
+  private sendTimer: ReturnType<typeof setTimeout> | null = null;
+  private pendingInterests: ViewportInterest[] = [];
+  private recentViewports = new Map<string, { boxes: AisBoundingBox[]; at: number }>();
   private subscriptionUpdates = 0;
   private lastUpdateAt: string | null = null;
+  private lastSentAt = 0;
   private applyBoxes: ApplyBoxesFn | null = null;
 
   constructor(seed: AisBoundingBox[] = seedAisBoxes()) {
@@ -77,13 +85,13 @@ export class ViewportSubscriptionManager {
     const parsed = parseLngLatBounds(interest);
     if (!parsed) return;
     const zoom = Number.isFinite(interest.zoom) ? interest.zoom : 5;
-    this.pendingInterest = {
+    this.pendingInterests.push({
       west: parsed.west,
       south: parsed.south,
       east: parsed.east,
       north: parsed.north,
       zoom,
-    };
+    });
     if (this.debounceTimer) clearTimeout(this.debounceTimer);
     this.debounceTimer = setTimeout(() => {
       this.debounceTimer = null;
@@ -109,40 +117,48 @@ export class ViewportSubscriptionManager {
       lastZoom: this.lastZoom,
       subscriptionUpdates: this.subscriptionUpdates,
       lastUpdateAt: this.lastUpdateAt,
-      pending: Boolean(this.pendingInterest || this.debounceTimer),
+      pending: this.pendingInterests.length > 0 || Boolean(this.debounceTimer || this.sendTimer),
     };
   }
 
   private flush(force: boolean): void {
-    if (this.pendingInterest) {
+    const now = Date.now();
+    const incoming = this.pendingInterests.splice(0);
+
+    for (const interest of incoming) {
       const q = quantizeBounds(
         {
-          west: this.pendingInterest.west,
-          south: this.pendingInterest.south,
-          east: this.pendingInterest.east,
-          north: this.pendingInterest.north,
+          west: interest.west,
+          south: interest.south,
+          east: interest.east,
+          north: interest.north,
         },
         0.25,
       );
-      const zoom = this.pendingInterest.zoom;
-      this.pendingInterest = null;
-
-      const sameViewport =
-        this.lastViewport &&
-        this.lastZoom !== null &&
-        this.lastViewport.west === q.west &&
-        this.lastViewport.south === q.south &&
-        this.lastViewport.east === q.east &&
-        this.lastViewport.north === q.north &&
-        Math.abs(this.lastZoom - zoom) < 0.35;
-
-      if (!force && sameViewport) return;
-
+      const key = `${q.west},${q.south},${q.east},${q.north}`;
       this.lastViewport = q;
-      this.lastZoom = zoom;
-      const subBounds = subscriptionBoundsForZoom(q, zoom);
-      this.viewportBoxes = boundsToAisBoxes(subBounds);
+      this.lastZoom = interest.zoom;
+      this.recentViewports.set(key, {
+        boxes: boundsToAisBoxes(subscriptionBoundsForZoom(q, interest.zoom)),
+        at: now,
+      });
     }
+
+    for (const [key, slot] of this.recentViewports) {
+      if (now - slot.at > VIEWPORT_TTL_MS) this.recentViewports.delete(key);
+    }
+
+    const newestFirst = Array.from(this.recentViewports.entries()).sort(
+      (a, b) => b[1].at - a[1].at,
+    );
+    const kept = newestFirst.slice(0, MAX_VIEWPORT_SLOTS);
+    if (newestFirst.length > MAX_VIEWPORT_SLOTS) {
+      for (const [key] of newestFirst.slice(MAX_VIEWPORT_SLOTS)) {
+        this.recentViewports.delete(key);
+      }
+    }
+
+    this.viewportBoxes = kept.flatMap(([, slot]) => slot.boxes);
 
     const merged = dedupeBoxes([
       ...this.seedBoxes,
@@ -154,6 +170,31 @@ export class ViewportSubscriptionManager {
     this.activeBoxes = merged;
     this.subscriptionUpdates += 1;
     this.lastUpdateAt = new Date().toISOString();
+    this.sendSubscription(force);
+  }
+
+  /**
+   * AISStream replaces the whole subscription and allows one update per second.
+   * Record every viewer immediately, and send the combined boxes on that cadence.
+   */
+  private sendSubscription(force: boolean): void {
+    const now = Date.now();
+    const wait = MIN_SUBSCRIPTION_INTERVAL_MS - (now - this.lastSentAt);
+    if (!force && this.lastSentAt > 0 && wait > 0) {
+      if (!this.sendTimer) {
+        this.sendTimer = setTimeout(() => {
+          this.sendTimer = null;
+          this.lastSentAt = Date.now();
+          this.applyBoxes?.(this.activeBoxes);
+        }, wait);
+      }
+      return;
+    }
+    if (this.sendTimer) {
+      clearTimeout(this.sendTimer);
+      this.sendTimer = null;
+    }
+    this.lastSentAt = now;
     this.applyBoxes?.(this.activeBoxes);
   }
 }

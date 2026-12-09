@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { SAMPLE_PORTS } from "@/data/providers/sample/sample-ports";
 import { getMaritimeServerConfig } from "@/server/maritime/config";
 import { listCatalogPorts } from "@/server/maritime/ports/PortCatalog";
 
@@ -29,20 +28,6 @@ export async function GET(request: Request) {
       maxLon = parts[2];
       maxLat = parts[3];
     }
-  }
-
-  const useCatalog =
-    config.mode === "live" ||
-    config.mode === "composite" ||
-    config.publicMode === "live" ||
-    config.publicMode === "composite";
-
-  if (!useCatalog) {
-    return NextResponse.json({
-      mode: "sample",
-      ports: structuredClone(SAMPLE_PORTS),
-      source: "SAMPLE",
-    });
   }
 
   const ports = listCatalogPorts({

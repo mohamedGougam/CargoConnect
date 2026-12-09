@@ -68,7 +68,7 @@ export async function checkReady(): Promise<{
       essentialFailed = true;
     }
   } else {
-    // Intentional demo / presentation mode — absence of DATABASE_URL is not a blocker
+    // Local development without a database. Production never reaches this branch.
     components.database = "development";
     details.persistence = "DEMO";
     details.postgresql = "DEFERRED";
@@ -196,7 +196,7 @@ export async function checkReady(): Promise<{
   if (!health.lastSucceededAt) {
     components.shipmentWatcher = "not_configured";
     details.cronNote =
-      "Optional for interactive demo — configure Render cron when background AIS observation is needed";
+      "Continuous background monitoring is unavailable while the application is sleeping. Owners can request a position check while it is awake.";
   } else if (isWatcherStale(staleAfter)) {
     components.shipmentWatcher = "degraded";
     details.watcher = health;

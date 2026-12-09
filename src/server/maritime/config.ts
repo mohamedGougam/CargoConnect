@@ -34,9 +34,7 @@ export function getMaritimeServerConfig() {
   const apiKey = (process.env.AISSTREAM_API_KEY ?? "").trim();
   const bboxes = parseBboxes(process.env.AISSTREAM_BBOXES) ?? DEFAULT_AIS_BBOXES;
   const pollIntervalMs = clampInt(process.env.MARITIME_POLL_INTERVAL_MS, 10_000, 3_000, 60_000);
-  const diagnosticsEnabled =
-    process.env.NODE_ENV !== "production" ||
-    parseBool(process.env.MARITIME_DIAGNOSTICS_ENABLED, false);
+  const diagnosticsEnabled = process.env.NODE_ENV !== "production";
 
   const liveRequested =
     mode === "live" ||
@@ -46,14 +44,16 @@ export function getMaritimeServerConfig() {
   const canConnectAis = aisstreamEnabled && apiKey.length > 0 && liveRequested;
 
   const effectiveMode: MaritimeDataMode = !liveRequested
-    ? "sample"
+    ? "composite"
     : canConnectAis
       ? mode === "sample"
         ? publicMode === "sample"
           ? "composite"
           : publicMode
         : mode
-      : "sample";
+      : publicMode === "live" || mode === "live"
+        ? "live"
+        : "composite";
 
   return {
     mode,

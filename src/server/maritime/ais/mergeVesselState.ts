@@ -186,18 +186,12 @@ export function navStatusToVesselStatus(code: number | undefined): VesselStatus 
   if (code === undefined) return "unknown";
   switch (code) {
     case 0:
+    case 8:
       return "underway";
     case 1:
       return "at_anchor";
     case 5:
       return "moored";
-    case 2:
-    case 3:
-    case 4:
-    case 6:
-    case 7:
-    case 8:
-      return "underway";
     default:
       return "unknown";
   }

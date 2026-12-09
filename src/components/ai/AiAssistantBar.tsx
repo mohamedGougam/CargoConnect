@@ -1,12 +1,9 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 
-const EXAMPLE_PROMPTS = [
-  "2,000 MT steel from Rotterdam to Alexandria",
-  "General cargo from Piraeus to Alexandria",
-  "Find vessels between Rotterdam and Egypt",
-];
+const PLACEHOLDER =
+  "Explore maritime routes, vessels and transport opportunities...";
 
 const SUGGESTIONS = [
   "2,000 MT steel from Rotterdam to Alexandria",
@@ -19,6 +16,10 @@ interface AiAssistantBarProps {
   isSearching?: boolean;
   /** Hide prompt chips while an active route result is showing (avoids overlap). */
   hideSuggestions?: boolean;
+  /** Render inside an existing header instead of positioning itself. */
+  embedded?: boolean;
+  /** Active search text. An empty value after a search clears the field. */
+  submittedQuery?: string;
 }
 
 /**
@@ -28,45 +29,21 @@ export function AiAssistantBar({
   onSubmit,
   isSearching = false,
   hideSuggestions = false,
+  embedded = false,
+  submittedQuery = "",
 }: AiAssistantBarProps) {
   const [value, setValue] = useState("");
   const [focused, setFocused] = useState(false);
-  const [exampleIndex, setExampleIndex] = useState(0);
-  const [typedExample, setTypedExample] = useState("");
-
-  const showPlaceholderAnimation = !focused && value.length === 0 && !isSearching;
+  const previousSubmitted = useRef(submittedQuery);
 
   useEffect(() => {
-    if (!showPlaceholderAnimation) return;
-
-    const full = EXAMPLE_PROMPTS[exampleIndex];
-    let char = 0;
-    let typeTimer = 0;
-
-    const startId = window.setTimeout(() => {
-      setTypedExample("");
-      typeTimer = window.setInterval(() => {
-        char += 1;
-        setTypedExample(full.slice(0, char));
-        if (char >= full.length) {
-          window.clearInterval(typeTimer);
-        }
-      }, 26);
-    }, 0);
-
-    const advanceTimer = window.setTimeout(
-      () => {
-        setExampleIndex((i) => (i + 1) % EXAMPLE_PROMPTS.length);
-      },
-      full.length * 26 + 2800,
-    );
-
-    return () => {
-      window.clearTimeout(startId);
-      window.clearInterval(typeTimer);
-      window.clearTimeout(advanceTimer);
-    };
-  }, [exampleIndex, showPlaceholderAnimation]);
+    if (submittedQuery) {
+      setValue(submittedQuery);
+    } else if (previousSubmitted.current) {
+      setValue("");
+    }
+    previousSubmitted.current = submittedQuery;
+  }, [submittedQuery]);
 
   function submitQuery(query: string) {
     const trimmed = query.trim();
@@ -80,19 +57,41 @@ export function AiAssistantBar({
     submitQuery(value);
   }
 
-  return (
-    <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-3 pt-4 sm:pt-5">
-      <div className="pointer-events-auto w-full max-w-xl">
-        <div className="mb-1.5 flex items-center justify-center gap-2">
-          <span className="font-[family-name:var(--font-fraunces)] text-[13px] tracking-tight text-white/90 sm:text-sm">
-            CargoConnect
-          </span>
-          <span className="rounded bg-teal-400/15 px-1.5 py-px text-[9px] font-semibold tracking-[0.14em] text-teal-200/90 uppercase">
+  const search = (
+    <div className="w-full">
+      {embedded ? (
+        <div className="mb-1.5 flex items-center justify-center">
+          <span
+            className="rounded px-1.5 py-px text-[9px] font-semibold tracking-[0.14em] uppercase"
+            style={{
+              background: "var(--cc-accent-soft, rgba(45,212,191,0.12))",
+              color: "var(--cc-section-label, #5eead4)",
+            }}
+          >
             AI
           </span>
         </div>
+      ) : (
+        <div className="mb-1.5 flex items-center justify-center gap-2">
+          <span
+            className="font-[family-name:var(--font-fraunces)] text-[13px] tracking-tight sm:text-sm"
+            style={{ color: "var(--cc-title, #fff)" }}
+          >
+            CargoConnect
+          </span>
+          <span
+            className="rounded px-1.5 py-px text-[9px] font-semibold tracking-[0.14em] uppercase"
+            style={{
+              background: "var(--cc-accent-soft, rgba(45,212,191,0.12))",
+              color: "var(--cc-section-label, #5eead4)",
+            }}
+          >
+            AI
+          </span>
+        </div>
+      )}
 
-        <form
+      <form
           onSubmit={handleSubmit}
           className={`flex items-center gap-2 rounded-full border px-2.5 py-1.5 shadow-[var(--cc-chrome-shadow,0_10px_32px_rgba(0,0,0,0.38))] backdrop-blur-[10px] transition ${
             focused || isSearching
@@ -101,49 +100,49 @@ export function AiAssistantBar({
           }`}
         >
           <span
-            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-teal-300/25 to-sky-500/15 ring-1 ring-teal-200/25"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full ring-1"
+            style={{
+              background: "var(--cc-accent-soft, rgba(45,212,191,0.12))",
+              borderColor: "transparent",
+              color: "var(--cc-section-label, #5eead4)",
+              boxShadow: "inset 0 0 0 1px color-mix(in srgb, var(--cc-teal, #5eead4) 28%, transparent)",
+            }}
             aria-hidden
           >
             <span
-              className={`h-1.5 w-1.5 rounded-full bg-teal-300 ${isSearching ? "animate-pulse" : ""}`}
+              className={`h-1.5 w-1.5 rounded-full ${isSearching ? "animate-pulse" : ""}`}
+              style={{ background: "var(--cc-teal, #5eead4)" }}
             />
           </span>
 
           <label htmlFor="cc-ai-query" className="sr-only">
-            What are you looking to transport?
+            {PLACEHOLDER}
           </label>
 
           <div className="relative min-h-[1.35rem] min-w-0 flex-1">
-            {showPlaceholderAnimation ? (
-              <p
-                className="pointer-events-none absolute inset-0 truncate text-[13px] text-slate-400"
-                aria-hidden
-              >
-                {typedExample || "What are you looking to transport?"}
-                <span className="cc-cursor ml-0.5 inline-block h-3.5 w-[1.5px] translate-y-[2px] bg-teal-300 align-middle" />
-              </p>
-            ) : null}
             <input
               id="cc-ai-query"
               value={value}
               onChange={(e) => setValue(e.target.value)}
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
-              placeholder={
-                focused || value || isSearching
-                  ? "What are you looking to transport?"
-                  : ""
-              }
+              placeholder={PLACEHOLDER}
               disabled={isSearching}
-              className="relative w-full bg-transparent text-[13px] leading-snug text-white/95 outline-none placeholder:text-slate-500 disabled:opacity-70"
+              className="relative w-full bg-transparent text-[13px] leading-snug outline-none placeholder:text-[color:var(--cc-muted,#94a3b8)] disabled:opacity-70"
+              style={{ color: "var(--cc-title, #e8eef5)" }}
               autoComplete="off"
+              suppressHydrationWarning
             />
           </div>
 
           <button
             type="submit"
             disabled={isSearching || !value.trim()}
-            className="shrink-0 rounded-full bg-teal-400/90 px-3 py-1 text-[11px] font-semibold tracking-wide text-slate-950 transition hover:bg-teal-300 disabled:cursor-not-allowed disabled:opacity-50"
+            className="shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold tracking-wide transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            style={{
+              background: "var(--cc-cta-bg, rgba(45,212,191,0.9))",
+              color: "var(--cc-cta-fg, #042f2e)",
+            }}
           >
             {isSearching ? "…" : "Search"}
           </button>
@@ -157,7 +156,12 @@ export function AiAssistantBar({
                 type="button"
                 disabled={isSearching}
                 onClick={() => submitQuery(prompt)}
-                className="max-w-[42%] truncate rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[10px] text-slate-300/80 transition hover:border-teal-300/30 hover:text-white disabled:opacity-50"
+                className="max-w-[42%] truncate rounded-full border px-2.5 py-1 text-[10px] transition hover:opacity-80 disabled:opacity-50"
+                style={{
+                  borderColor: "var(--cc-chrome-border, rgba(255,255,255,0.12))",
+                  background: "color-mix(in srgb, var(--cc-glass, rgba(8,16,28,0.72)) 80%, transparent)",
+                  color: "var(--cc-muted, #94a3b8)",
+                }}
                 title={prompt}
               >
                 {prompt}
@@ -165,7 +169,14 @@ export function AiAssistantBar({
             ))}
           </div>
         ) : null}
-      </div>
+    </div>
+  );
+
+  if (embedded) return search;
+
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex justify-center px-3 pt-4 sm:pt-5">
+      <div className="pointer-events-auto w-full max-w-xl">{search}</div>
     </div>
   );
 }

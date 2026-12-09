@@ -1,12 +1,12 @@
 import type { MaritimeRoute, Port, Vessel } from "@/domain/models";
+import type { AisFeedStatus } from "@/lib/maritime/aisFeed";
 import type { MaritimeDataProvider, MaritimeViewportQuery } from "../types";
 import { COMPOSITE_STATUS_LABEL } from "../types";
 import { LiveAISMaritimeDataProvider } from "../live/LiveAISMaritimeDataProvider";
-import { SampleMaritimeProvider } from "../sample/SampleMaritimeProvider";
 
 /**
- * Live AIS vessels + static port catalog (via API).
- * Falls back to sample vessels if the live API signals fallback / fails hard.
+ * Live AIS vessels and the published port catalogue.
+ * An AIS outage leaves the map empty of vessels. It does not substitute sample ships.
  */
 export class CompositeMaritimeDataProvider implements MaritimeDataProvider {
   readonly id = "composite";
@@ -14,33 +14,24 @@ export class CompositeMaritimeDataProvider implements MaritimeDataProvider {
   readonly statusLabel = COMPOSITE_STATUS_LABEL;
 
   private readonly live = new LiveAISMaritimeDataProvider();
-  private readonly sample = new SampleMaritimeProvider();
+
+  readFeedStatus(): AisFeedStatus {
+    return this.live.readFeedStatus();
+  }
 
   async getVessels(options?: MaritimeViewportQuery): Promise<Vessel[]> {
-    try {
-      return await this.live.getVessels(options);
-    } catch {
-      return this.sample.getVessels(options);
-    }
+    return this.live.getVessels(options);
   }
 
   async getPorts(options?: MaritimeViewportQuery): Promise<Port[]> {
     try {
-      const ports = await this.live.getPorts(options);
-      if (ports.length > 0) return ports;
+      return await this.live.getPorts(options);
     } catch {
-      /* use sample */
+      return [];
     }
-    return this.sample.getPorts(options);
   }
 
   async getRoutes(): Promise<MaritimeRoute[]> {
-    try {
-      const vessels = await this.live.getVessels();
-      if (vessels.length > 0) return [];
-    } catch {
-      return this.sample.getRoutes();
-    }
     return [];
   }
 

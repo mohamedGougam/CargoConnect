@@ -112,14 +112,14 @@ describe("map foundations (research / visual proof)", () => {
     expect(MAP_FOUNDATION_IDS.length).toBeGreaterThan(0);
   });
 
-  it("day view overrides produce premium blue sea on vector foundations", () => {
+  it("day view overrides use muted maritime water on vector foundations", () => {
     const day = applyDayViewMaritimeOverrides(sampleStyle());
     const water = day.layers?.find((l) => l.id === "water");
     const bg = day.layers?.find((l) => l.id === "background");
     const waterPaint = (water?.paint ?? {}) as Record<string, unknown>;
     const bgPaint = (bg?.paint ?? {}) as Record<string, unknown>;
 
-    expect(String(waterPaint["fill-color"])).toMatch(/#[0-9a-f]{6}/i);
+    expect(waterPaint["fill-color"]).toBe("#8ea0ab");
     expect(waterPaint["fill-color"]).not.toBe("#071018");
     expect(String(bgPaint["background-color"])).toMatch(/#[0-9a-f]{6}/i);
     expect(day.name).toMatch(/Day View/i);

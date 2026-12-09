@@ -51,7 +51,7 @@ export function RouteSearchSummary({
       <div
         className={`pointer-events-none absolute inset-x-0 z-20 flex justify-center px-3 ${PANEL_TOP}`}
       >
-        <div className="rounded-lg border border-teal-300/20 bg-[rgba(8,16,28,0.9)] px-3 py-2 text-[11px] text-teal-100/90 shadow-[0_6px_18px_rgba(0,0,0,0.25)] backdrop-blur-[6px]">
+        <div className="cc-float-panel rounded-lg px-3 py-2 text-[11px] backdrop-blur-[6px]">
           <p className="font-medium tracking-tight">Framing corridor…</p>
           <p className="mt-0.5 text-[10px] text-teal-100/55">
             Resolving ports and comparing estimated maritime distance
@@ -75,7 +75,7 @@ export function RouteSearchSummary({
       <div
         className={`pointer-events-auto absolute inset-x-0 z-20 flex justify-center px-3 ${PANEL_TOP}`}
       >
-        <div className="flex max-w-lg items-start gap-2.5 rounded-lg border border-amber-300/25 bg-[rgba(8,16,28,0.92)] px-3 py-2.5 text-[11px] text-amber-50 shadow-[0_6px_18px_rgba(0,0,0,0.25)] backdrop-blur-[6px]">
+        <div className="cc-float-panel flex max-w-lg items-start gap-2.5 rounded-lg px-3 py-2.5 text-[11px] backdrop-blur-[6px]">
           <div className="min-w-0 flex-1">
             <p className="font-medium text-amber-100/95">{title}</p>
             <p className="mt-0.5 text-amber-100/70">
@@ -135,9 +135,9 @@ export function RouteSearchSummary({
           onClick={() => onCollapsedChange?.(false)}
           aria-label="Expand route details"
           title="Expand route details"
-          className="flex max-w-md items-center gap-2 rounded-lg border border-white/10 bg-[rgba(8,16,28,0.92)] px-2.5 py-1.5 text-left shadow-[0_6px_18px_rgba(0,0,0,0.25)] backdrop-blur-[6px] transition hover:border-white/16"
+          className="cc-float-panel flex max-w-md items-center gap-2 rounded-lg px-2.5 py-1.5 text-left backdrop-blur-[6px] transition"
         >
-          <p className="min-w-0 flex-1 truncate text-[11px] font-medium tracking-tight text-white/95">
+          <p className="min-w-0 flex-1 truncate text-[11px] font-medium tracking-tight">
             <span className="text-emerald-200/95">{search.origin.name}</span>
             <span className="mx-1 text-teal-300/65">→</span>
             <span className="text-sky-200/95">{search.destination.name}</span>
@@ -163,7 +163,7 @@ export function RouteSearchSummary({
     <div
       className={`pointer-events-auto absolute inset-x-0 z-20 flex justify-center px-3 ${PANEL_TOP}`}
     >
-      <div className="flex w-full max-w-md flex-col gap-1.5 rounded-lg border border-white/10 bg-[rgba(8,16,28,0.92)] px-2.5 py-2 shadow-[0_6px_18px_rgba(0,0,0,0.25)] backdrop-blur-[6px]">
+      <div className="cc-float-panel flex w-full max-w-md flex-col gap-1.5 rounded-lg px-2.5 py-2 backdrop-blur-[6px]">
         {/* Header: route + collapse + clear */}
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
@@ -234,13 +234,15 @@ export function RouteSearchSummary({
           ) : null}
         </div>
 
-        <p className="text-[8px] leading-snug text-slate-600">
-          Relevance is based on route, vessel and AIS signals. Commercial
+        <p className="text-[9px] leading-snug" style={{ color: "var(--cc-muted, #94a3b8)" }}>
+          The dashed line is an estimated corridor, not a recorded vessel
+          track. Relevance uses route, vessel and AIS signals. Commercial
           availability requires confirmation.
         </p>
         <Link
           href={`/project-cargo/requests/new?origin=${encodeURIComponent(search.origin.id)}&destination=${encodeURIComponent(search.destination.id)}&q=${encodeURIComponent(search.originalQuery || "")}`}
-          className="text-[10px] text-teal-200/90 underline-offset-2 hover:underline"
+          className="text-[10px] underline-offset-2 hover:underline"
+          style={{ color: "var(--cc-section-label, #5eead4)" }}
         >
           Save project-cargo request
         </Link>
@@ -288,15 +290,17 @@ function RoutePairControl({
 
   const label = (
     <>
-      <span className="text-emerald-200/95">{search.origin.name}</span>
-      <span className="mx-1 text-teal-300/65">→</span>
-      <span className="text-sky-200/95">{search.destination.name}</span>
+      <span>{search.origin.name}</span>
+      <span className="mx-1" style={{ color: "var(--cc-section-label, #5eead4)" }}>
+        →
+      </span>
+      <span>{search.destination.name}</span>
     </>
   );
 
   if (!onSelectRoute || alternatives.length <= 1) {
     return (
-      <p className="truncate text-[12px] font-medium tracking-tight text-white/95">
+      <p className="truncate text-[12px] font-medium tracking-tight">
         {label}
       </p>
     );
@@ -311,7 +315,7 @@ function RoutePairControl({
         aria-controls={listId}
         onClick={() => setOpen((v) => !v)}
         title="Alternative routes"
-        className="truncate text-[12px] font-medium tracking-tight text-white/95 transition hover:opacity-90"
+        className="truncate text-[12px] font-medium tracking-tight transition hover:opacity-90"
       >
         {label}
         <span className="ml-1 text-[9px] text-slate-500" aria-hidden>
@@ -322,7 +326,7 @@ function RoutePairControl({
         <ul
           id={listId}
           role="listbox"
-          className="absolute top-[calc(100%+4px)] left-0 z-40 max-h-52 w-[min(18rem,calc(100vw-2rem))] overflow-auto rounded-lg border border-white/12 bg-[rgba(8,14,24,0.97)] py-1 shadow-[0_12px_28px_rgba(0,0,0,0.4)] backdrop-blur-[6px]"
+          className="cc-float-panel absolute top-[calc(100%+4px)] left-0 z-40 max-h-52 w-[min(18rem,calc(100vw-2rem))] overflow-auto rounded-lg py-1 backdrop-blur-[6px]"
         >
           <li className="px-2.5 pb-1 pt-0.5 text-[8px] uppercase tracking-[0.08em] text-slate-500">
             Alternative routes
@@ -357,20 +361,28 @@ function AlternativeRouteItem({
         onClick={onSelect}
         className={`flex w-full items-start gap-1.5 px-2.5 py-1.5 text-left transition ${
           route.selected
-            ? "bg-teal-400/10 text-white"
-            : "text-slate-200 hover:bg-white/[0.05]"
+            ? "bg-[color:var(--cc-accent-soft,rgba(45,212,191,0.12))]"
+            : "hover:bg-[color:color-mix(in_srgb,var(--cc-title)_6%,transparent)]"
         }`}
       >
-        <span className="mt-0.5 w-2.5 shrink-0 text-[10px] text-teal-300/90">
+        <span
+          className="mt-0.5 w-2.5 shrink-0 text-[10px]"
+          style={{ color: "var(--cc-section-label, #5eead4)" }}
+        >
           {route.selected ? "✓" : ""}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-[11px] font-medium text-white/95">
-            <span className="text-emerald-200/95">{route.origin.name}</span>
-            <span className="mx-1 text-teal-300/65">→</span>
-            <span className="text-sky-200/95">{route.destination.name}</span>
+          <span className="block text-[11px] font-medium">
+            <span>{route.origin.name}</span>
+            <span className="mx-1" style={{ color: "var(--cc-section-label, #5eead4)" }}>
+              →
+            </span>
+            <span>{route.destination.name}</span>
           </span>
-          <span className="mt-0.5 block text-[10px] text-slate-400">
+          <span
+            className="mt-0.5 block text-[10px]"
+            style={{ color: "var(--cc-muted, #94a3b8)" }}
+          >
             ~{Math.round(route.estimatedDistanceNm).toLocaleString()} nm
           </span>
         </span>

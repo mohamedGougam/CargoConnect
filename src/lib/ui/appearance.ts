@@ -1,6 +1,6 @@
 /**
  * Product UI appearance (Night / Day).
- * Day tokens mirror the map Day View ocean/teal palette so the journey stays coherent.
+ * Day tokens follow the muted maritime Day View: stone surfaces, navy text, teal accent.
  */
 
 import {
@@ -45,27 +45,25 @@ export function applyUiAppearance(
   root.dataset.ccUi = appearance;
 
   if (appearance === "day") {
-    // Soft daylight sky — same family as Day View sea (#1a7bb8 / #0284c7 / #0ea5a4)
-    root.style.setProperty("--cc-page", "#e8f4fb");
-    root.style.setProperty("--cc-page-fg", "#0f172a");
-    root.style.setProperty("--cc-muted", "#475569");
-    root.style.setProperty("--cc-muted-soft", "#64748b");
-    root.style.setProperty("--cc-header-bg", "rgba(232, 244, 251, 0.92)");
-    root.style.setProperty("--cc-panel", "rgba(255, 255, 255, 0.78)");
-    root.style.setProperty("--cc-panel-border", "rgba(2, 132, 199, 0.14)");
-    root.style.setProperty("--cc-input-bg", "rgba(255, 255, 255, 0.92)");
-    root.style.setProperty("--cc-input-border", "rgba(12, 74, 110, 0.16)");
-    root.style.setProperty("--cc-input-fg", "#0f172a");
+    root.style.setProperty("--cc-page", "#f3f0ea");
+    root.style.setProperty("--cc-page-fg", "#1c2a3a");
+    root.style.setProperty("--cc-muted", "#5c6b7a");
+    root.style.setProperty("--cc-muted-soft", "#7b8794");
+    root.style.setProperty("--cc-header-bg", "rgba(243, 240, 234, 0.94)");
+    root.style.setProperty("--cc-panel", "rgba(247, 244, 239, 0.92)");
+    root.style.setProperty("--cc-panel-border", "rgba(70, 78, 86, 0.12)");
+    root.style.setProperty("--cc-input-bg", "rgba(250, 248, 244, 0.96)");
+    root.style.setProperty("--cc-input-border", "rgba(70, 78, 86, 0.16)");
+    root.style.setProperty("--cc-input-fg", "#1c2a3a");
     root.style.setProperty("--cc-nav-fg", "#334155");
-    root.style.setProperty("--cc-title", "#0c4a6e");
-    root.style.setProperty("--cc-section-label", "#0e7490");
-    root.style.setProperty("--cc-cta-bg", "#0ea5a4");
-    root.style.setProperty("--cc-cta-fg", "#042f2e");
-    root.style.setProperty("--cc-accent-soft", "rgba(14, 165, 164, 0.14)");
-    root.style.setProperty("--cc-page-glow", "rgba(186, 230, 253, 0.55)");
-    // Accents match Day View map tokens (map glass/chrome stay on theme.css)
-    root.style.setProperty("--cc-teal", "#0ea5a4");
-    root.style.setProperty("--cc-ocean", "#0284c7");
+    root.style.setProperty("--cc-title", "#152033");
+    root.style.setProperty("--cc-section-label", "#0f766e");
+    root.style.setProperty("--cc-cta-bg", "#0f766e");
+    root.style.setProperty("--cc-cta-fg", "#f8fafc");
+    root.style.setProperty("--cc-accent-soft", "rgba(15, 118, 110, 0.12)");
+    root.style.setProperty("--cc-page-glow", "transparent");
+    root.style.setProperty("--cc-teal", "#0f766e");
+    root.style.setProperty("--cc-ocean", "#6d8294");
   } else {
     root.style.setProperty("--cc-page", "#071018");
     root.style.setProperty("--cc-page-fg", "#e8eef5");

@@ -37,8 +37,8 @@ GET /api/maritime/ports
 
 ```bash
 # .env.local
-NEXT_PUBLIC_MARITIME_DATA_MODE=sample
-MARITIME_DATA_MODE=sample
+NEXT_PUBLIC_MARITIME_DATA_MODE=composite
+MARITIME_DATA_MODE=composite
 AISSTREAM_ENABLED=false
 ```
 
@@ -46,9 +46,9 @@ AISSTREAM_ENABLED=false
 npm run dev
 ```
 
-Badge: `Demonstration data · not live AIS`
+Status: `Live vessel data is temporarily unavailable.` plus `Development feed`.
 
-No API key required. App starts even if AISStream is down.
+No API key is required for the map to open. Without a key the map shows ports and no vessels. Do not reuse the Render AISStream key on this machine while production is connected: the account allows 3 connections.
 
 ## Live prototype mode
 

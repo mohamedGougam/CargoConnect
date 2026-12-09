@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { isAccountType } from "@/domain/account/types";
 import {
   loginUser,
   readSessionUser,
@@ -68,6 +69,7 @@ export async function POST(request: Request) {
         password?: string;
         companyName?: string;
         phone?: string;
+        accountType?: string;
       };
       try {
         body = (await request.json()) as typeof body;
@@ -94,12 +96,26 @@ export async function POST(request: Request) {
         });
         if (!rl.allowed) return rateLimitedResponse(rl.retryAfterSeconds);
 
+        if (body.accountType != null && body.accountType !== "" && !isAccountType(body.accountType)) {
+          return NextResponse.json(
+            {
+              error: {
+                code: "SIGNUP_FAILED",
+                message: "Choose an account type",
+                requestId,
+              },
+            },
+            { status: 400, headers: { [REQUEST_ID_HEADER]: requestId } },
+          );
+        }
+
         const result = await signupUser({
           fullName: body.fullName ?? "",
           email: body.email ?? "",
           password: body.password ?? "",
           companyName: body.companyName,
           phone: body.phone,
+          accountType: isAccountType(body.accountType) ? body.accountType : null,
         });
         if ("error" in result) {
           return NextResponse.json(
@@ -129,9 +145,23 @@ export async function POST(request: Request) {
         });
         if (!rl.allowed) return rateLimitedResponse(rl.retryAfterSeconds);
 
+        if (body.accountType != null && body.accountType !== "" && !isAccountType(body.accountType)) {
+          return NextResponse.json(
+            {
+              error: {
+                code: "ACCOUNT_TYPE",
+                message: "Choose an account type",
+                requestId,
+              },
+            },
+            { status: 400, headers: { [REQUEST_ID_HEADER]: requestId } },
+          );
+        }
+
         const result = await loginUser({
           email: body.email ?? "",
           password: body.password ?? "",
+          accountType: isAccountType(body.accountType) ? body.accountType : undefined,
         });
         if ("error" in result) {
           metrics.authLoginFailure();
@@ -143,12 +173,15 @@ export async function POST(request: Request) {
           return NextResponse.json(
             {
               error: {
-                code: "INVALID_CREDENTIALS",
+                code: result.code === "ACCOUNT_TYPE" ? "ACCOUNT_TYPE" : "INVALID_CREDENTIALS",
                 message: result.error,
                 requestId,
               },
             },
-            { status: 401, headers: { [REQUEST_ID_HEADER]: requestId } },
+            {
+              status: result.code === "ACCOUNT_TYPE" ? 403 : 401,
+              headers: { [REQUEST_ID_HEADER]: requestId },
+            },
           );
         }
         metrics.authLoginSuccess();

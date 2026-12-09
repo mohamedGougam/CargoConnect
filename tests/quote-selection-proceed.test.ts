@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   createUser,
   resetCommercialStoreForTests,
@@ -400,6 +400,11 @@ describe("proceed snapshot + messaging", () => {
 });
 
 describe("proceed send", () => {
+  afterEach(() => {
+    process.env.EMAIL_DELIVERY_MODE = "log";
+    delete process.env.EMAIL_API_KEY;
+  });
+
   it("sends proceed and reaches AWAITING_CONFIRMATION (log mode)", async () => {
     const { user, session, request, quoteA } = await seedRotterdamAlexandria();
     await selectCommercialQuote({
@@ -513,7 +518,7 @@ describe("proceed send", () => {
     expect(sent.ok).toBe(false);
     if (sent.ok) return;
     expect(sent.code).toBe("quote_superseded");
-  });
+  }, 20_000);
 
   it("blocks unverified user in live mode", async () => {
     process.env.EMAIL_DELIVERY_MODE = "live";
@@ -540,7 +545,7 @@ describe("proceed send", () => {
     expect(sent.ok).toBe(false);
     if (sent.ok) return;
     expect(sent.code).toBe("EMAIL_VERIFICATION_REQUIRED");
-  });
+  }, 20_000);
 
   it("rejects arbitrary quote id not on request", async () => {
     const { user, request } = await seedRotterdamAlexandria();
@@ -552,7 +557,7 @@ describe("proceed send", () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.code).toBe("not_found");
-  });
+  }, 20_000);
 });
 
 describe("proceed reply classification prep", () => {

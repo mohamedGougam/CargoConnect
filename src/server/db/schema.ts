@@ -18,6 +18,8 @@ export const users = pgTable(
     passwordHash: text("password_hash").notNull(),
     companyName: text("company_name"),
     phone: text("phone"),
+    accountType: text("account_type"),
+    profile: jsonb("profile"),
     emailVerifiedAt: timestamp("email_verified_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
@@ -553,6 +555,40 @@ export const operationalJobRuns = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
   },
   (t) => [index("operational_job_runs_job_started_idx").on(t.jobName, t.startedAt)],
+);
+
+export const accountRecords = pgTable(
+  "account_records",
+  {
+    id: text("id").primaryKey(),
+    ownerId: text("owner_id").notNull(),
+    kind: text("kind").notNull(),
+    publication: text("publication").notNull(),
+    payload: jsonb("payload").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index("account_records_owner_idx").on(t.ownerId),
+    index("account_records_publication_idx").on(t.publication),
+  ],
+);
+
+export const accountEnquiries = pgTable(
+  "account_enquiries",
+  {
+    id: text("id").primaryKey(),
+    listingId: text("listing_id").notNull(),
+    fromUserId: text("from_user_id").notNull(),
+    fromName: text("from_name").notNull(),
+    toUserId: text("to_user_id").notNull(),
+    message: text("message").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+  },
+  (t) => [
+    index("account_enquiries_listing_idx").on(t.listingId),
+    index("account_enquiries_owner_idx").on(t.toUserId),
+  ],
 );
 
 export const schemaMigrations = pgTable("schema_migrations", {

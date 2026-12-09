@@ -113,6 +113,38 @@ describe("viewport subscription manager", () => {
     expect(mgr.getDiagnostics().viewportBoxes).toBeGreaterThan(0);
   });
 
+  it("keeps separate viewers subscribed at the same time", () => {
+    const mgr = new ViewportSubscriptionManager(seedAisBoxes());
+    mgr.bootstrap();
+    mgr.registerViewport({
+      west: -80,
+      south: 30,
+      east: -70,
+      north: 40,
+      zoom: 6,
+    });
+    mgr.flushNow();
+    mgr.registerViewport({
+      west: 100,
+      south: 0,
+      east: 106,
+      north: 4,
+      zoom: 7,
+    });
+    mgr.flushNow();
+    const boxes = mgr.getActiveBoxes();
+    const covers = (lat: number, lon: number) =>
+      boxes.some(
+        (box) =>
+          lat >= Math.min(box.sw[0], box.ne[0]) &&
+          lat <= Math.max(box.sw[0], box.ne[0]) &&
+          lon >= Math.min(box.sw[1], box.ne[1]) &&
+          lon <= Math.max(box.sw[1], box.ne[1]),
+      );
+    expect(covers(35, -75)).toBe(true);
+    expect(covers(1.3, 103)).toBe(true);
+  });
+
   it("includes named maritime regions catalog", () => {
     expect(MARITIME_REGIONS.some((r) => r.id === "southeast_asia")).toBe(true);
     expect(MARITIME_REGIONS.some((r) => r.id === "us_west")).toBe(true);

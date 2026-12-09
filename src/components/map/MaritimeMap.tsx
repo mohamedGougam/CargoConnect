@@ -21,6 +21,7 @@ import {
 import { INITIAL_MAP_VIEW, resolveMapStyleForTheme } from "@/lib/map/style";
 import { ensureMapLibreWorker } from "@/lib/map/setupWorker";
 import { registerVesselIcons } from "@/lib/map/vesselIcons";
+import { vesselMotionColorExpression } from "@/lib/maritime/vesselPresentation";
 import {
   THEME_PREMIUM_MARITIME,
   type OverlayTheme,
@@ -299,7 +300,7 @@ export const MaritimeMap = memo(function MaritimeMap({
       const attachOverlayLayers = () => {
         if (layersAttachedRef.current || !mapRef.current) return;
         try {
-          registerVesselIcons(map!, themeRef.current);
+          registerVesselIcons(map!);
           addLayers(map!, themeRef.current);
           seedOverlayData();
 
@@ -1122,14 +1123,7 @@ function addLayers(map: MapLibreMap, theme: OverlayTheme) {
         6,
         ["case", ["==", ["get", "relevant"], 1], 5.6, 4.4],
       ],
-      "circle-color": [
-        "case",
-        ["==", ["get", "relevant"], 1],
-        v.dotRelevant,
-        ["==", ["get", "muted"], 1],
-        v.dotMuted,
-        v.dotDefault,
-      ],
+      "circle-color": vesselMotionColorExpression(theme.id === "day-view") as never,
       "circle-stroke-color": [
         "case",
         ["==", ["get", "relevant"], 1],
@@ -1137,7 +1131,14 @@ function addLayers(map: MapLibreMap, theme: OverlayTheme) {
         v.strokeDefault,
       ],
       "circle-stroke-width": ["case", ["==", ["get", "relevant"], 1], 1.5, 1],
-      "circle-opacity": ["case", ["==", ["get", "muted"], 1], 0.28, 1],
+      "circle-opacity": [
+        "case",
+        ["==", ["get", "muted"], 1],
+        0.22,
+        ["==", ["get", "age"], 1],
+        0.4,
+        0.95,
+      ],
     },
   });
 
@@ -1161,7 +1162,12 @@ function addLayers(map: MapLibreMap, theme: OverlayTheme) {
         7,
         ["case", ["==", ["get", "relevant"], 1], 1.15 * scale, 0.98 * scale],
       ],
-      "icon-rotate": ["get", "course"],
+      "icon-rotate": [
+        "case",
+        ["==", ["get", "oriented"], 1],
+        ["get", "bearing"],
+        0,
+      ],
       "icon-rotation-alignment": "map",
       "icon-allow-overlap": true,
       "icon-ignore-placement": true,
@@ -1174,10 +1180,19 @@ function addLayers(map: MapLibreMap, theme: OverlayTheme) {
       "text-font": ["Noto Sans Regular"],
     },
     paint: {
+      "icon-color": vesselMotionColorExpression(theme.id === "day-view") as never,
       "text-color": v.labelColor,
       "text-halo-color": v.labelHalo,
       "text-halo-width": 1.1,
-      "icon-opacity": ["case", ["==", ["get", "muted"], 1], 0.3, 1],
+      "icon-opacity": [
+        "case",
+        ["==", ["get", "muted"], 1],
+        0.28,
+        ["==", ["get", "age"], 1],
+        0.42,
+        0.95,
+      ],
+      "text-opacity": ["case", ["==", ["get", "age"], 1], 0.55, 0.9],
     },
   });
 }

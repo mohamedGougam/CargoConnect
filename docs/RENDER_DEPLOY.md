@@ -1,19 +1,18 @@
-# Deploy CargoConnect on Render (always-on live AIS)
+# Deploy CargoConnect on Render (free web tier)
 
-Use a **paid always-on** Web Service (`starter` or higher).  
-The free Render tier sleeps when idle and **drops the AISStream WebSocket**.
+The web service uses Render's **free** plan. It sleeps after 15 idle minutes and drops the in-memory AIS cache. Do not add a keep-alive. Set the workspace spend limit to **$0**.
 
-AISStream remains **development / prototype only** until commercial/public-display rights are confirmed.
+AISStream stays disabled until public-display rights are confirmed. The map shows the existing unavailable message when no authorized feed is connected.
 
 ## Why Render
 
-| Need | Render starter |
+| Need | Render free |
 | --- | --- |
-| Long-lived Node process | Yes |
-| AISStream WebSocket | Yes (while service is running) |
+| Node web process | Yes, while awake |
+| AIS WebSocket | Only while the service is awake and a permitted feed is enabled |
 | GitHub auto-deploy | Yes |
 | Env vars UI | Yes |
-| In-memory vessel cache | Yes (single instance) |
+| In-memory vessel cache | Yes, cleared on sleep (single instance) |
 
 Run **one instance** only. Multiple instances = split caches (no Redis yet).
 
@@ -91,18 +90,13 @@ Set these in Render → Environment (or via Blueprint):
 | `SHIPMENT_OBSERVATION_JOB_SECRET` | *(≥16 char secret)* | Cron auth |
 | `SHIPMENT_OBSERVATION_INTERVAL_SECONDS` | `300` | Watcher freshness window |
 
-### Shipment observation cron (Render)
+### Shipment observation
 
-`render.yaml` defines cron service `cargo-connect-shipment-observation` on schedule `*/5 * * * *`.
+The paid cron service is not part of the blueprint. Continuous background monitoring is unavailable while the free web service is sleeping. A shipment owner uses **Check vessel now** on the tracking page. The protected route `POST /api/internal/shipment-observation/run` remains for an operator who is awake and holds `SHIPMENT_OBSERVATION_JOB_SECRET`.
 
-Set on the **cron** service:
+Do **not** add an in-process infinite watcher loop or a keep-alive request. After the blueprint sync, suspend or delete any existing `cargo-connect-shipment-observation` cron service in the Render dashboard. Removing it from this file does not delete it.
 
-| Key | Value |
-| --- | --- |
-| `CRON_TARGET_URL` | `https://YOUR-SERVICE.onrender.com/api/internal/shipment-observation/run` |
-| `SHIPMENT_OBSERVATION_JOB_SECRET` | same value as the web service |
-
-Do **not** add an in-process infinite watcher loop inside the web service.
+Set the workspace **spend limit to $0** under Account Settings → Billing so usage above the included 5 GB suspends the service instead of charging.
 
 Validate from an operator machine (app must be up):
 
@@ -164,19 +158,18 @@ Give the feed **30–60 seconds** after boot to accumulate vessels.
 | `fallback: true`, `aisstream_not_configured` | Missing/wrong env vars → fix + redeploy |
 | `fallback: false`, `count: 0` | Feed still connecting or bbox quiet → wait / check diagnostics |
 | Badge still says demonstration | `NEXT_PUBLIC_*` not applied → redeploy after changing public env vars |
-| Free plan | Service slept → upgrade to **Starter** |
+| Free plan | Service slept → the next visit wakes it in about a minute |
 
 ## 5. After deploy checklist
 
-- [ ] Plan is **Starter** (always-on), not Free  
-- [ ] `AISSTREAM_API_KEY` set as a secret  
-- [ ] `/api/health` returns 200  
-- [ ] Diagnostics shows connected + vessels in cache  
-- [ ] Map shows Eastern Med camera + live badge  
-- [ ] Live vessels do **not** animate on demo routes  
+- [ ] Plan is **Free**, and the workspace spend limit is **$0**
+- [ ] The paid observation cron service is suspended or deleted
+- [ ] `AISSTREAM_ENABLED` is false until display rights exist
+- [ ] `DATABASE_URL` is the Neon pooled URL, and migrations through `0013` have been applied with the direct URL
+- [ ] `/api/health` returns 200
+- [ ] Map shows the unavailable message when no authorized feed is connected
+- [ ] Live vessels do **not** animate on demo routes
 - [ ] Rotate AISStream key if it was ever exposed in screenshots  
-- [ ] Postgres migrated through `0012` (`npm run db:status`)  
-- [ ] Observation cron secret set + cron job hitting `/api/internal/shipment-observation/run`  
 - [ ] Demo malware bypass intentional (`noop` + `ALLOW_NOOP`) or real HTTP scanner configured  
 - [ ] See [DEMO_ACTIVATION.md](./DEMO_ACTIVATION.md) for full demo checklist  
 

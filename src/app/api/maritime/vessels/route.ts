@@ -1,9 +1,12 @@
 import { NextResponse } from "next/server";
-import { SAMPLE_VESSELS } from "@/data/providers/sample/sample-vessels";
-import { SAMPLE_STATUS_LABEL, LIVE_PROTOTYPE_STATUS_LABEL } from "@/data/providers/types";
+import {
+  classifyAisFeed,
+  LIVE_VESSEL_UNAVAILABLE_MESSAGE,
+} from "@/lib/maritime/aisFeed";
 import { getMaritimeServerConfig } from "@/server/maritime/config";
 import {
   ensureAisIngestStarted,
+  getAisIngestDiagnostics,
   getVesselSnapshot,
   registerAisViewportInterest,
 } from "@/server/maritime/ais/ingest";
@@ -93,11 +96,14 @@ export async function GET(request: Request) {
 
   if (!config.canConnectAis) {
     return NextResponse.json({
-      mode: "sample",
-      fallback: true,
-      statusLabel: SAMPLE_STATUS_LABEL,
-      vessels: structuredClone(SAMPLE_VESSELS),
-      reason: "aisstream_not_configured",
+      mode: config.effectiveMode,
+      source: "none",
+      availability: "unavailable",
+      lastUpdate: null,
+      fallback: false,
+      vessels: [],
+      count: 0,
+      message: LIVE_VESSEL_UNAVAILABLE_MESSAGE,
     });
   }
 
@@ -125,12 +131,23 @@ export async function GET(request: Request) {
     maxLon: maxLon ?? undefined,
     zoom: zoom ?? undefined,
     freshness: freshness ?? "all",
+  }).filter((vessel) => vessel.meta?.source === "AISSTREAM");
+
+  const diag = getAisIngestDiagnostics();
+  const feed = classifyAisFeed({
+    canConnect: true,
+    connectionState: diag.connectionState,
+    lastMessageAt: diag.lastMessageAt,
   });
 
   return NextResponse.json({
     mode: config.mode,
+    source: feed.source,
+    availability: feed.availability,
+    lastUpdate: feed.lastUpdate,
     fallback: false,
-    statusLabel: LIVE_PROTOTYPE_STATUS_LABEL,
+    message:
+      feed.availability === "unavailable" ? LIVE_VESSEL_UNAVAILABLE_MESSAGE : null,
     vessels,
     count: vessels.length,
     viewport: {

@@ -1,29 +1,44 @@
 import type { MaritimeRoute, Port, Vessel } from "@/domain/models";
+import {
+  LIVE_VESSEL_UNAVAILABLE_MESSAGE,
+  type AisFeedStatus,
+} from "@/lib/maritime/aisFeed";
 import type { MaritimeDataProvider, MaritimeViewportQuery } from "../types";
 import { LIVE_PROTOTYPE_STATUS_LABEL } from "../types";
 
 interface VesselsApiResponse {
-  vessels: Vessel[];
-  mode?: string;
-  fallback?: boolean;
-  statusLabel?: string;
+  vessels?: Vessel[];
+  source?: "AISSTREAM" | "none";
+  availability?: AisFeedStatus["availability"];
+  lastUpdate?: string | null;
+  message?: string | null;
 }
 
 interface PortsApiResponse {
   ports: Port[];
 }
 
+const UNAVAILABLE_FEED: AisFeedStatus = {
+  source: "none",
+  availability: "unavailable",
+  lastUpdate: null,
+};
+
 /**
  * Client provider that polls CargoConnect internal maritime APIs.
- * Does NOT connect to AISStream — ingestion is server-side only.
- * Passes viewport bbox so the server can drive AIS subscriptions.
+ * Does not connect to AISStream. Ingestion stays on the server.
  */
 export class LiveAISMaritimeDataProvider implements MaritimeDataProvider {
   readonly id = "live_ais";
   readonly isDemonstrationData = false;
   readonly statusLabel = LIVE_PROTOTYPE_STATUS_LABEL;
+  private feed: AisFeedStatus = UNAVAILABLE_FEED;
 
   constructor(private readonly baseUrl = "") {}
+
+  readFeedStatus(): AisFeedStatus {
+    return this.feed;
+  }
 
   async getVessels(options?: MaritimeViewportQuery): Promise<Vessel[]> {
     const qs = buildViewportQuery(options);
@@ -31,13 +46,19 @@ export class LiveAISMaritimeDataProvider implements MaritimeDataProvider {
       cache: "no-store",
     });
     if (!res.ok) {
-      throw new Error(`Failed to load vessels (${res.status})`);
+      this.feed = UNAVAILABLE_FEED;
+      throw new Error(LIVE_VESSEL_UNAVAILABLE_MESSAGE);
     }
     const data = (await res.json()) as VesselsApiResponse;
-    if (data.fallback) {
-      throw new Error("LIVE_FALLBACK_TO_SAMPLE");
-    }
-    return data.vessels ?? [];
+    this.feed = {
+      source: data.source === "AISSTREAM" ? "AISSTREAM" : "none",
+      availability: data.availability ?? "unavailable",
+      lastUpdate: data.lastUpdate ?? null,
+    };
+    if (this.feed.source !== "AISSTREAM") return [];
+    return (data.vessels ?? []).filter(
+      (vessel) => vessel.meta?.source === "AISSTREAM",
+    );
   }
 
   async getPorts(options?: MaritimeViewportQuery): Promise<Port[]> {
@@ -45,9 +66,7 @@ export class LiveAISMaritimeDataProvider implements MaritimeDataProvider {
     const res = await fetch(`${this.baseUrl}/api/maritime/ports${qs}`, {
       cache: "no-store",
     });
-    if (!res.ok) {
-      throw new Error(`Failed to load ports (${res.status})`);
-    }
+    if (!res.ok) return [];
     const data = (await res.json()) as PortsApiResponse;
     return data.ports ?? [];
   }

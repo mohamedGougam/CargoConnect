@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AiAssistantBar } from "@/components/ai/AiAssistantBar";
+import { MapAccountBar } from "@/components/account/MapAccountBar";
 import { PortDetailPanel } from "@/components/port/PortDetailPanel";
 import { RouteSearchSummary } from "@/components/search/RouteSearchSummary";
 import { MapFullscreenControl } from "@/components/map/MapFullscreenControl";
@@ -11,21 +12,20 @@ import { MapSeaWaveOverlay } from "@/components/map/MapSeaWaveOverlay";
 import { PortHoverCard, VesselHoverCard } from "@/components/vessel/VesselHoverCard";
 import { VesselDetailPanel } from "@/components/vessel/VesselDetailPanel";
 import { DemoOperatorControls } from "@/components/demo/DemoOperatorControls";
-import { VisualThemeToggle } from "@/components/map/VisualThemeToggle";
-import { MapFoundationToggle } from "@/components/map/MapFoundationToggle";
+import { AisStatusChip } from "@/components/map/AisStatusChip";
 import { AppearanceToggle } from "@/components/ui/AppearanceToggle";
 import {
   RouteSearchProvider,
   useRouteSearch,
 } from "@/context/RouteSearchContext";
-import { VisualThemeProvider, useVisualTheme } from "@/context/VisualThemeContext";
-import {
-  MapFoundationProvider,
-  useMapFoundation,
-} from "@/context/MapFoundationContext";
+import { VisualThemeProvider } from "@/context/VisualThemeContext";
+import { useUiAppearance } from "@/context/UiAppearanceContext";
 import { useMapInteraction } from "@/hooks/useMapInteraction";
 import { useMaritimeData } from "@/hooks/useMaritimeData";
+import { DEFAULT_MAP_FOUNDATION_ID } from "@/lib/map/mapFoundations";
 import { EASTERN_MED_MAP_VIEW } from "@/lib/map/style";
+import { resolveVisualTheme } from "@/lib/map/visualThemes";
+import { mapThemeForAppearance } from "@/lib/ui/appearance";
 import { startCommercialWorkflow } from "@/lib/commercial/intent";
 import {
   createMapChromeUiState,
@@ -43,7 +43,13 @@ const MaritimeMap = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="absolute inset-0 z-0 flex items-center justify-center bg-[#0b1520] text-sm text-slate-400">
+      <div
+        className="absolute inset-0 z-0 flex items-center justify-center text-sm"
+        style={{
+          background: "var(--cc-page, #0b1520)",
+          color: "var(--cc-muted, #94a3b8)",
+        }}
+      >
         Loading maritime map…
       </div>
     ),
@@ -54,16 +60,14 @@ export function LandingExperience() {
   return (
     <RouteSearchProvider>
       <VisualThemeProvider>
-        <MapFoundationProvider>
-          <LandingExperienceInner />
-        </MapFoundationProvider>
+        <LandingExperienceInner />
       </VisualThemeProvider>
     </RouteSearchProvider>
   );
 }
 
 function LandingExperienceInner() {
-  const { vessels, ports, routes, statusLabel, isDemonstrationData, isLoading, error, setMapViewport } =
+  const { vessels, ports, feed, feedReady, isLoading, error, setMapViewport } =
     useMaritimeData();
   const {
     search,
@@ -76,10 +80,7 @@ function LandingExperienceInner() {
     relevantIdSet,
   } = useRouteSearch();
 
-  const mapInitialView = useMemo(
-    () => (isDemonstrationData ? undefined : EASTERN_MED_MAP_VIEW),
-    [isDemonstrationData],
-  );
+  const mapInitialView = EASTERN_MED_MAP_VIEW;
   const {
     selection,
     hover,
@@ -117,8 +118,8 @@ function LandingExperienceInner() {
   >(null);
   const [mapChrome, setMapChrome] = useState(createMapChromeUiState);
   const searchChromeVisible = isSearchChromeVisible(mapChrome);
-  const { theme } = useVisualTheme();
-  const { foundationId } = useMapFoundation();
+  const { appearance } = useUiAppearance();
+  const theme = resolveVisualTheme(mapThemeForAppearance(appearance));
   const [focusPort, setFocusPort] = useState<{
     longitude: number;
     latitude: number;
@@ -266,11 +267,11 @@ function LandingExperienceInner() {
     >
       {!isLoading && !error ? (
         <MaritimeMap
-          key={`${foundationId}:${theme.id}`}
+          key={`${DEFAULT_MAP_FOUNDATION_ID}:${theme.id}`}
           vessels={vessels}
           ports={mapPorts}
-          routes={routes}
-          allowDemoAnimation={isDemonstrationData && !searchActive}
+          routes={[]}
+          allowDemoAnimation={false}
           initialView={mapInitialView}
           corridor={searchActive ? search.corridor : null}
           originPortId={searchActive ? search.origin?.id : null}
@@ -280,7 +281,7 @@ function LandingExperienceInner() {
           relevantVesselIds={searchActive ? search.relevantVesselIds : []}
           searchActive={searchActive}
           visualTheme={theme}
-          mapFoundationId={foundationId}
+          mapFoundationId={DEFAULT_MAP_FOUNDATION_ID}
           labelLanguage={
             searchActive ? search.parsed?.detectedLanguage ?? null : null
           }
@@ -324,14 +325,37 @@ function LandingExperienceInner() {
       />
 
       {searchChromeVisible ? (
-        <>
-          <AiAssistantBar
-            onSubmit={handleSearchSubmit}
-            isSearching={isSearching}
-            hideSuggestions={searchActive}
-          />
+        <div className="pointer-events-none absolute inset-x-0 top-0 z-30">
+          <div className="pointer-events-auto flex items-center justify-between gap-3 px-3 pt-3 pr-20 sm:px-4 sm:pt-4 sm:pr-24">
+            <Link
+              href="/"
+              className="rounded-full border px-3 py-1 font-[family-name:var(--font-fraunces)] text-sm tracking-tight backdrop-blur-md"
+              style={{
+                borderColor: "var(--cc-chrome-border, rgba(255,255,255,0.12))",
+                background: "var(--cc-glass, rgba(8,16,28,0.72))",
+                color: "var(--cc-title, #fff)",
+              }}
+            >
+              CargoConnect
+            </Link>
+            <MapAccountBar />
+          </div>
+          <div className="mt-2 flex justify-center px-3">
+            <div className="pointer-events-auto w-full max-w-xl">
+              <AiAssistantBar
+                embedded
+                onSubmit={handleSearchSubmit}
+                isSearching={isSearching}
+                hideSuggestions={searchActive}
+                submittedQuery={search.status === "idle" ? "" : search.originalQuery}
+              />
+            </div>
+          </div>
+        </div>
+      ) : null}
 
-          <RouteSearchSummary
+      {searchChromeVisible ? (
+        <RouteSearchSummary
             search={search}
             onClear={clearSearch}
             collapsed={mapChrome.summaryCollapsed}
@@ -359,14 +383,11 @@ function LandingExperienceInner() {
             onHoverCandidate={setHighlightCandidatePortId}
             onFocusPort={focusMapOnPort}
           />
-        </>
       ) : null}
 
-      {statusLabel && searchChromeVisible ? (
-        <div className="pointer-events-none absolute bottom-4 left-4 z-20">
-          <div className="rounded-full border border-white/8 bg-black/45 px-2.5 py-1 text-[10px] tracking-wide text-slate-400/90">
-            {statusLabel}
-          </div>
+      {feedReady && searchChromeVisible ? (
+        <div className="pointer-events-none absolute bottom-24 left-4 z-10">
+          <AisStatusChip feed={feed} visibleVessels={vessels.length} />
         </div>
       ) : null}
 
@@ -447,14 +468,17 @@ function LandingExperienceInner() {
           <AppearanceToggle />
           <Link
             href="/project-cargo"
-            className="rounded-full border border-white/10 bg-black/45 px-2.5 py-1 text-[10px] text-slate-200"
+            className="rounded-full border px-2.5 py-1 text-[10px] backdrop-blur-md"
+            style={{
+              borderColor: "var(--cc-chrome-border, rgba(255,255,255,0.12))",
+              background: "var(--cc-glass, rgba(8,16,28,0.72))",
+              color: "var(--cc-title, #e8eef5)",
+            }}
           >
             Project cargo
           </Link>
         </div>
       ) : null}
-      {searchChromeVisible ? <VisualThemeToggle /> : null}
-      {searchChromeVisible ? <MapFoundationToggle /> : null}
     </div>
   );
 }

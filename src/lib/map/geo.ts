@@ -2,6 +2,7 @@ import type { FeatureCollection, LineString, Point } from "geojson";
 import type { GeoPoint, MaritimeRoute, Port, Vessel, VesselType } from "@/domain/models";
 import type { MaritimeCorridor } from "@/domain/search/types";
 import { vesselIconId } from "@/lib/map/vesselIcons";
+import { classifyVesselMotion, markerBearing } from "@/lib/maritime/vesselPresentation";
 
 export function vesselsToGeoJSON(
   vessels: Vessel[],
@@ -15,8 +16,13 @@ export function vesselsToGeoJSON(
     status: string;
     type: VesselType;
     icon: string;
+    motion: string;
+    bearing: number;
+    oriented: number;
     relevant: number;
     muted: number;
+    /** 1 when the position report is older than the live window. */
+    age: number;
   }
 > {
   const relevantIds = options?.relevantIds;
@@ -24,9 +30,13 @@ export function vesselsToGeoJSON(
 
   return {
     type: "FeatureCollection",
-    features: vessels.map((vessel) => {
+    features: vessels
+      .filter((vessel) => vessel.meta?.freshness !== "very_stale")
+      .map((vessel) => {
       const relevant = searchActive && relevantIds?.has(vessel.id) ? 1 : 0;
       const muted = searchActive && !relevant ? 1 : 0;
+      const age = vessel.meta?.freshness === "stale" ? 1 : 0;
+      const pointing = markerBearing(vessel);
       return {
         type: "Feature" as const,
         id: vessel.id,
@@ -37,8 +47,12 @@ export function vesselsToGeoJSON(
           status: vessel.status,
           type: vessel.type,
           icon: vesselIconId(vessel.type),
+          motion: classifyVesselMotion(vessel),
+          bearing: pointing.bearing,
+          oriented: pointing.oriented ? 1 : 0,
           relevant,
           muted,
+          age,
         },
         geometry: {
           type: "Point" as const,

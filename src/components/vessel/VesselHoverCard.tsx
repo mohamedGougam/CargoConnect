@@ -4,9 +4,12 @@ import type { Port, Vessel } from "@/domain/models";
 import {
   formatEta,
   formatPortType,
-  formatVesselStatus,
   formatVesselType,
 } from "@/lib/format";
+import {
+  classifyVesselMotion,
+  formatVesselMotion,
+} from "@/lib/maritime/vesselPresentation";
 import { GlassPanel } from "@/components/ui/GlassPanel";
 
 interface HoverCardProps {
@@ -32,15 +35,24 @@ export function VesselHoverCard({
       style={{ left: x, top: y }}
     >
       <GlassPanel className="px-3.5 py-3">
-        <p className="text-[10px] font-semibold tracking-[0.16em] text-teal-300/90 uppercase">
+        <p
+          className="text-[10px] font-semibold tracking-[0.16em] uppercase"
+          style={{ color: "var(--cc-section-label, #5eead4)" }}
+        >
           Vessel
         </p>
-        <h3 className="mt-0.5 font-[family-name:var(--font-fraunces)] text-lg text-white">
+        <h3 className="mt-0.5 font-[family-name:var(--font-fraunces)] text-lg">
           {vessel.name}
         </h3>
-        <dl className="mt-2 space-y-1 text-xs text-slate-300">
+        <dl className="mt-2 space-y-1 text-xs">
           <HoverRow label="Type" value={formatVesselType(vessel.type)} />
-          <HoverRow label="Status" value={formatVesselStatus(vessel.status)} />
+          <HoverRow
+            label="Movement"
+            value={formatVesselMotion(classifyVesselMotion(vessel))}
+          />
+          {vessel.navStatus ? (
+            <HoverRow label="Nav status" value={vessel.navStatus} />
+          ) : null}
           {vessel.destinationRaw ? (
             <HoverRow label="AIS destination" value={vessel.destinationRaw} />
           ) : destinationName ? (
@@ -67,13 +79,16 @@ export function PortHoverCard({ port, x, y }: PortHoverCardProps) {
       style={{ left: x, top: y }}
     >
       <GlassPanel className="px-3.5 py-3">
-        <p className="text-[10px] font-semibold tracking-[0.16em] text-sky-300/90 uppercase">
+        <p
+          className="text-[10px] font-semibold tracking-[0.16em] uppercase"
+          style={{ color: "var(--cc-section-label, #5eead4)" }}
+        >
           Port
         </p>
-        <h3 className="mt-0.5 font-[family-name:var(--font-fraunces)] text-lg text-white">
+        <h3 className="mt-0.5 font-[family-name:var(--font-fraunces)] text-lg">
           {port.name}
         </h3>
-        <dl className="mt-2 space-y-1 text-xs text-slate-300">
+        <dl className="mt-2 space-y-1 text-xs">
           <HoverRow label="Location" value={port.locationLabel} />
           <HoverRow label="Country" value={port.country} />
           <HoverRow label="Type" value={formatPortType(port.type)} />
@@ -87,8 +102,8 @@ function HoverRow({ label, value }: { label: string; value?: string }) {
   if (!value) return null;
   return (
     <div className="flex justify-between gap-3">
-      <dt className="text-slate-500">{label}</dt>
-      <dd className="text-right text-slate-200">{value}</dd>
+      <dt style={{ color: "var(--cc-muted, #94a3b8)" }}>{label}</dt>
+      <dd className="text-right">{value}</dd>
     </div>
   );
 }

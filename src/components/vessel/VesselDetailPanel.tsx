@@ -2,11 +2,16 @@
 
 import type { Port, Vessel } from "@/domain/models";
 import {
+  formatAisReportedAt,
   formatCoordinate,
   formatEta,
   formatVesselStatus,
   formatVesselType,
 } from "@/lib/format";
+import {
+  classifyVesselMotion,
+  formatVesselMotion,
+} from "@/lib/maritime/vesselPresentation";
 import { DetailDrawer, DetailField, DetailSection } from "@/components/ui/DetailDrawer";
 import { CommercialDrawerActions } from "@/components/commercial/CommercialDrawerActions";
 
@@ -100,9 +105,35 @@ export function VesselDetailPanel({
           fallback="Not available"
         />
         <DetailField label="Status" value={formatVesselStatus(vessel.status)} />
+        <DetailField
+          label="Movement"
+          value={formatVesselMotion(classifyVesselMotion(vessel))}
+        />
       </DetailSection>
 
       <DetailSection title="Position">
+        <DetailField
+          label="Last AIS report"
+          value={
+            vessel.meta?.source === "AISSTREAM"
+              ? formatAisReportedAt(vessel.meta.sourceTimestamp)
+              : undefined
+          }
+          fallback="Not available"
+        />
+        <DetailField
+          label="Reported position"
+          value={
+            vessel.meta?.freshness === "live"
+              ? "Current reported position"
+              : vessel.meta?.freshness === "stale"
+                ? "Older reported position"
+                : vessel.meta?.source === "AISSTREAM"
+                  ? "Not recent enough to treat as the current location"
+                  : undefined
+          }
+          fallback="Not available"
+        />
         <DetailField
           label="Coordinates"
           value={formatCoordinate(vessel.position.latitude, vessel.position.longitude)}
@@ -118,6 +149,13 @@ export function VesselDetailPanel({
             vessel.course !== undefined ? `${Math.round(vessel.course)}°` : undefined
           }
           fallback="Not available"
+        />
+        <DetailField
+          label="Heading"
+          value={
+            vessel.heading !== undefined ? `${Math.round(vessel.heading)}°` : undefined
+          }
+          fallback="Not reported"
         />
       </DetailSection>
 

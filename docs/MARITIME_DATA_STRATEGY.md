@@ -10,7 +10,7 @@
 ## 1. Executive recommendation
 
 **MVP live vessels (development / public demo prototype):**  
-Use **AISStream** (`wss://stream.aisstream.io/v0/stream`) **server-side only** to ingest AIS into a normalized vessel state cache, then expose it through CargoConnect’s existing `MaritimeDataProvider` seam. Keep **`SampleMaritimeProvider` as the default fallback**.
+Use **AISStream** (`wss://stream.aisstream.io/v0/stream`) **server-side only** to ingest AIS into a normalized vessel state cache, then expose it through CargoConnect’s existing `MaritimeDataProvider` seam. If the feed is unavailable, the map stays empty of vessels. `SampleMaritimeProvider` is not an operational fallback.
 
 **MVP ports (static, separate pipeline):**  
 Build ports from **NGA World Port Index (Pub 150)** + **UNECE UN/LOCODE**, optionally enriching coordinates/features from **OpenStreetMap / OpenSeaMap** with ODbL attribution. Do **not** invent broker contacts, live berth availability, or commercial capacity.

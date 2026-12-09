@@ -129,6 +129,12 @@ export function CommercialShell({
             >
               Log out
             </button>
+            <Link href="/marketplace" className="cc-nav-chip">
+              Marketplace
+            </Link>
+            <Link href="/workspace" className="cc-nav-chip">
+              My Workspace
+            </Link>
             <Link href="/" className="cc-nav-chip cc-nav-chip--accent">
               Map
             </Link>

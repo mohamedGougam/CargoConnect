@@ -39,7 +39,6 @@ export function DetailDrawer({
   }, [open, onClose]);
 
   const kindLabel = kind === "vessel" ? "Vessel" : "Port";
-  const accent = kind === "vessel" ? "text-teal-300/85" : "text-sky-300/85";
 
   return (
     <aside
@@ -49,31 +48,51 @@ export function DetailDrawer({
       aria-hidden={!open}
     >
       <div
-        className={`pointer-events-auto flex h-full w-[min(420px,90vw)] max-w-[460px] flex-col overflow-hidden border-l border-white/10 bg-[rgba(9,15,24,0.94)] shadow-[-24px_0_60px_rgba(0,0,0,0.4)] transition-transform duration-[220ms] ease-out sm:w-[min(440px,92vw)] ${
+        className={`pointer-events-auto flex h-full w-[min(420px,90vw)] max-w-[460px] flex-col overflow-hidden border-l backdrop-blur-md transition-transform duration-[220ms] ease-out sm:w-[min(440px,92vw)] ${
           open ? "translate-x-0" : "translate-x-full"
         }`}
+        style={{
+          background: "color-mix(in srgb, var(--cc-page, #071018) 94%, transparent)",
+          borderColor: "var(--cc-panel-border, rgba(255,255,255,0.1))",
+          color: "var(--cc-title, #e8eef5)",
+          boxShadow: "-18px 0 40px rgba(28, 24, 20, 0.12)",
+        }}
         role="dialog"
         aria-modal="false"
         aria-label={`${kindLabel} details`}
       >
-        <header className="shrink-0 border-b border-white/[0.08] px-6 pt-5 pb-4">
+        <header
+          className="shrink-0 border-b px-6 pt-5 pb-4"
+          style={{ borderColor: "var(--cc-panel-border, rgba(255,255,255,0.08))" }}
+        >
           <div className="flex items-start justify-between gap-4">
             <div className="min-w-0 flex-1">
               <p
-                className={`text-[10px] font-semibold tracking-[0.2em] uppercase ${accent}`}
+                className="text-[10px] font-semibold tracking-[0.2em] uppercase"
+                style={{ color: "var(--cc-section-label, #5eead4)" }}
               >
                 Details · {kindLabel}
               </p>
-              <h2 className="mt-2 break-words font-[family-name:var(--font-fraunces)] text-[1.65rem] leading-tight text-white">
+              <h2 className="mt-2 break-words font-[family-name:var(--font-fraunces)] text-[1.65rem] leading-tight">
                 {title || "—"}
               </h2>
               {subtitle ? (
-                <p className="mt-1.5 text-[13px] leading-snug text-slate-300/85">
+                <p
+                  className="mt-1.5 text-[13px] leading-snug"
+                  style={{ color: "var(--cc-muted, #94a3b8)" }}
+                >
                   {subtitle}
                 </p>
               ) : null}
               {status ? (
-                <span className="mt-3 inline-flex items-center rounded-full border border-teal-300/25 bg-teal-400/10 px-2.5 py-1 text-[11px] font-medium tracking-wide text-teal-100/95">
+                <span
+                  className="mt-3 inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-medium tracking-wide"
+                  style={{
+                    borderColor: "color-mix(in srgb, var(--cc-teal, #5eead4) 35%, transparent)",
+                    background: "var(--cc-accent-soft, rgba(45,212,191,0.12))",
+                    color: "var(--cc-section-label, #5eead4)",
+                  }}
+                >
                   {status}
                 </span>
               ) : null}
@@ -82,7 +101,11 @@ export function DetailDrawer({
             <button
               type="button"
               onClick={onClose}
-              className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/12 bg-white/[0.04] text-slate-200 transition hover:border-white/20 hover:bg-white/[0.08] hover:text-white"
+              className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition hover:opacity-80"
+              style={{
+                borderColor: "var(--cc-chrome-border, rgba(255,255,255,0.12))",
+                color: "var(--cc-title, #e8eef5)",
+              }}
               aria-label="Close details"
             >
               <CloseIcon />
@@ -95,7 +118,13 @@ export function DetailDrawer({
         </div>
 
         {footerHint ? (
-          <footer className="shrink-0 border-t border-white/[0.08] px-6 py-3.5 text-[11px] leading-relaxed text-slate-500">
+          <footer
+            className="shrink-0 border-t px-6 py-3.5 text-[11px] leading-relaxed"
+            style={{
+              borderColor: "var(--cc-panel-border, rgba(255,255,255,0.08))",
+              color: "var(--cc-muted, #94a3b8)",
+            }}
+          >
             {footerHint}
           </footer>
         ) : null}
@@ -111,11 +140,16 @@ interface DetailSectionProps {
 }
 
 export function DetailSection({ title, children, accent = "teal" }: DetailSectionProps) {
-  const titleColor = accent === "sky" ? "text-sky-300/80" : "text-teal-300/80";
   return (
     <section className="mb-7 last:mb-2">
       <h3
-        className={`mb-3 text-[11px] font-semibold tracking-[0.16em] uppercase ${titleColor}`}
+        className="mb-3 text-[11px] font-semibold tracking-[0.16em] uppercase"
+        style={{
+          color:
+            accent === "sky"
+              ? "var(--cc-ocean, #7f93a3)"
+              : "var(--cc-section-label, #5eead4)",
+        }}
       >
         {title}
       </h3>
@@ -136,12 +170,16 @@ export function DetailField({ label, value, fallback }: DetailFieldProps) {
   if (empty && fallback === undefined) return null;
 
   return (
-    <div className="grid grid-cols-[minmax(0,38%)_minmax(0,62%)] items-start gap-x-4 gap-y-1 rounded-lg px-2.5 py-2.5 hover:bg-white/[0.025]">
-      <dt className="pt-0.5 text-[12px] leading-snug text-slate-400">{label}</dt>
+    <div className="grid grid-cols-[minmax(0,38%)_minmax(0,62%)] items-start gap-x-4 gap-y-1 rounded-lg px-2.5 py-2.5 hover:bg-[color:color-mix(in_srgb,var(--cc-title)_6%,transparent)]">
+      <dt
+        className="pt-0.5 text-[12px] leading-snug"
+        style={{ color: "var(--cc-muted, #94a3b8)" }}
+      >
+        {label}
+      </dt>
       <dd
-        className={`break-words text-right text-[13.5px] leading-snug ${
-          empty ? "text-slate-500" : "font-medium text-slate-100"
-        }`}
+        className={`break-words text-right text-[13.5px] leading-snug ${empty ? "" : "font-medium"}`}
+        style={{ color: empty ? "var(--cc-muted, #94a3b8)" : "var(--cc-title, #e8eef5)" }}
       >
         {empty ? fallback : value}
       </dd>

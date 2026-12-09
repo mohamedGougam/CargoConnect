@@ -280,15 +280,17 @@ describe("port normalization", () => {
 });
 
 describe("provider selection", () => {
-  it("defaults to sample", () => {
+  it("defaults to composite and keeps sample data out of that provider", async () => {
     resetMaritimeDataProviderCache();
     const prev = process.env.NEXT_PUBLIC_MARITIME_DATA_MODE;
     delete process.env.NEXT_PUBLIC_MARITIME_DATA_MODE;
     delete process.env.NEXT_PUBLIC_DATA_PROVIDER;
-    expect(resolveProviderKind()).toBe("sample");
-    const provider = createMaritimeDataProvider("sample");
-    expect(provider.isDemonstrationData).toBe(true);
-    expect(provider.statusLabel).toContain("Demonstration");
+    expect(resolveProviderKind()).toBe("composite");
+    const provider = createMaritimeDataProvider("composite");
+    expect(provider.isDemonstrationData).toBe(false);
+    await expect(provider.getRoutes()).resolves.toEqual([]);
+    const sample = createMaritimeDataProvider("sample");
+    expect(sample.isDemonstrationData).toBe(true);
     process.env.NEXT_PUBLIC_MARITIME_DATA_MODE = prev;
   });
 });

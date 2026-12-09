@@ -101,7 +101,7 @@ export function DemoOperatorControls({
 
   const panelClass =
     variant === "map"
-      ? "pointer-events-auto absolute bottom-4 left-4 z-30 max-w-[16rem]"
+      ? "pointer-events-auto absolute bottom-36 left-4 z-30 max-w-[16rem]"
       : "mb-4";
 
   return (

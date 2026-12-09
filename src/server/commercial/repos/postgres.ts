@@ -51,6 +51,7 @@ import {
   shipmentVesselAssociations,
   users,
 } from "@/server/db/schema";
+import { sanitizeProfile, type AccountType } from "@/domain/account/types";
 import type {
   AuditEvent,
   CommercialMessage,
@@ -103,6 +104,8 @@ function rowToUser(row: typeof users.$inferSelect): StoredUser {
     fullName: row.fullName,
     companyName: row.companyName ?? undefined,
     phone: row.phone ?? undefined,
+    accountType: (row.accountType as AccountType | null) ?? null,
+    profile: row.profile ? sanitizeProfile(row.profile) : null,
     emailVerifiedAt: toIso(row.emailVerifiedAt) ?? null,
     createdAt: toIso(row.createdAt)!,
     updatedAt: toIso(row.updatedAt)!,
@@ -281,6 +284,8 @@ export function createPostgresRepositories(): CommercialRepositories {
           fullName: user.fullName,
           companyName: user.companyName ?? null,
           phone: user.phone ?? null,
+          accountType: user.accountType ?? null,
+          profile: user.profile ?? null,
           emailVerifiedAt: user.emailVerifiedAt
             ? new Date(user.emailVerifiedAt)
             : null,
@@ -300,6 +305,32 @@ export function createPostgresRepositories(): CommercialRepositories {
           .where(eq(users.id, userId))
           .returning();
         return rows[0] ? rowToUser(rows[0]) : undefined;
+      },
+      async update(user) {
+        const db = getDb();
+        const rows = await db
+          .update(users)
+          .set({
+            fullName: user.fullName,
+            companyName: user.companyName ?? null,
+            phone: user.phone ?? null,
+            accountType: user.accountType ?? null,
+            profile: user.profile ?? null,
+            updatedAt: new Date(user.updatedAt),
+          })
+          .where(eq(users.id, user.id))
+          .returning();
+        return rows[0] ? rowToUser(rows[0]) : undefined;
+      },
+      async updatePassword(userId, passwordHash, updatedAt) {
+        const db = getDb();
+        await db
+          .update(users)
+          .set({
+            passwordHash,
+            updatedAt: new Date(updatedAt),
+          })
+          .where(eq(users.id, userId));
       },
     },
     verificationTokens: {
