@@ -23,6 +23,7 @@ export function parseMaritimeQueryDeterministic(rawQuery: string): ParsedMaritim
 
   let originText: string | undefined;
   let destinationText: string | undefined;
+  let nearbyText: string | undefined;
 
   // Dutch: "Van X naar Y"
   const dutchVanNaar = raw.match(
@@ -116,6 +117,23 @@ export function parseMaritimeQueryDeterministic(rawQuery: string): ParsedMaritim
     );
   }
 
+  // Single-location lookups must not be treated as a route.
+  if (!originText && !destinationText) {
+    const nearby = raw.match(
+      /^(?:(?:find|show|need)\s+)?(?:(?:ships?|vessels?)\s+)?(?:near|around|close to|off)\s+(.+)$/i,
+    );
+    if (nearby) {
+      nearbyText = cleanPlace(nearby[1]);
+    } else {
+      const fromOnly = raw.match(
+        /^(?:from|leaving|departing(?:\s+from)?)\s+(.+)$/i,
+      );
+      const toOnly = raw.match(/^(?:to|towards|toward)\s+(.+)$/i);
+      if (fromOnly) originText = cleanPlace(fromOnly[1]);
+      else if (toOnly) destinationText = cleanPlace(toOnly[1]);
+    }
+  }
+
   // Complex Dutch: "... van Nederland naar Egypte ..."
   if ((!originText || !destinationText) && /\bvan\b.+\bnaar\b/i.test(raw)) {
     const m = raw.match(/\bvan\s+(.+?)\s+naar\s+(.+?)(?:\s+vervoeren|\s+met|\s*$)/i);
@@ -132,6 +150,7 @@ export function parseMaritimeQueryDeterministic(rawQuery: string): ParsedMaritim
     rawQuery: raw,
     originText,
     destinationText,
+    nearbyText,
     cargo,
     vesselType,
     interpreter: "deterministic",

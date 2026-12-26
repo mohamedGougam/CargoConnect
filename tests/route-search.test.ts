@@ -47,6 +47,20 @@ describe("natural-language maritime query parse", () => {
     expect(parsed.destinationText).toBe("Egypt");
     expect(parsed.cargo?.quantityTons).toBe(2000);
   });
+
+  it("parses ships near a single port without a destination", () => {
+    const parsed = parseMaritimeQueryDeterministic("Ships near Rotterdam");
+    expect(parsed.nearbyText).toBe("Rotterdam");
+    expect(parsed.originText).toBeUndefined();
+    expect(parsed.destinationText).toBeUndefined();
+  });
+
+  it("parses origin-only prompts", () => {
+    const parsed = parseMaritimeQueryDeterministic("From Rotterdam");
+    expect(parsed.originText).toBe("Rotterdam");
+    expect(parsed.destinationText).toBeUndefined();
+    expect(parsed.nearbyText).toBeUndefined();
+  });
 });
 
 describe("port resolution", () => {
@@ -142,6 +156,39 @@ describe("runMaritimeRouteSearch", () => {
     expect(result.corridor?.kind).toBe("visual_search_corridor");
     expect(result.relevantVesselIds).toContain("v-corridor");
     expect(result.relevantVesselIds).not.toContain("v-far");
+  });
+
+  it("does not draw a route for a single-location ships prompt", async () => {
+    const result = await runMaritimeRouteSearch({
+      query: "Ships near Rotterdam",
+      vessels: sampleVessels,
+      deterministicOnly: true,
+    });
+    expect(result.status).toBe("nearby");
+    expect(result.origin?.name).toMatch(/Rotterdam/i);
+    expect(result.destination).toBeUndefined();
+    expect(result.corridor).toBeUndefined();
+  });
+
+  it("asks for a destination when only an origin is given", async () => {
+    const result = await runMaritimeRouteSearch({
+      query: "From Rotterdam",
+      vessels: sampleVessels,
+      deterministicOnly: true,
+    });
+    expect(result.status).toBe("error");
+    expect(result.corridor).toBeUndefined();
+    expect(result.uxMessage ?? result.errorMessage).toMatch(/destination/i);
+  });
+
+  it("does not activate a route when origin and destination resolve to the same port", async () => {
+    const result = await runMaritimeRouteSearch({
+      query: "Rotterdam to Rotterdam",
+      vessels: sampleVessels,
+      deterministicOnly: true,
+    });
+    expect(result.status).not.toBe("active");
+    expect(result.corridor).toBeUndefined();
   });
 
   it("scores vessels near corridor higher", () => {

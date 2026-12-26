@@ -18,6 +18,8 @@ import {
   classifyLocationResolution,
   mergeResolutionOutcomes,
 } from "./resolutionConfidence";
+import { parseMaritimeQueryDeterministic } from "./parseQuery";
+import { runNearbyVesselSearch } from "./nearbySearch";
 import { resolveLocation } from "./resolvePorts";
 import { resolvePlaceIntent } from "./resolvePlaceIntent";
 import {
@@ -30,6 +32,9 @@ import {
   ambiguousNearMessage,
   catalogueNoMatchMessage,
   clarificationMessage,
+  distinctPortsMessage,
+  missingDestinationMessage,
+  missingOriginMessage,
 } from "./uxMessages";
 import {
   activateRouteSearch,
@@ -72,6 +77,17 @@ export async function runMaritimeRouteSearch(
   const ports = getSearchPortIndex();
   const started = Date.now();
 
+  const rawParsed = parseMaritimeQueryDeterministic(input.query);
+  if (rawParsed.nearbyText) {
+    return runNearbyVesselSearch({
+      query: input.query,
+      nearbyText: rawParsed.nearbyText,
+      vessels: input.vessels,
+      parsed: rawParsed,
+      now,
+    });
+  }
+
   const deterministic = new DeterministicInterpreter();
   const detResult = await deterministic.interpret({ query: input.query });
   let parsed = intentToParsedQuery(
@@ -108,9 +124,13 @@ export async function runMaritimeRouteSearch(
     originRes.best &&
     destRes.best;
 
+  const deterministicOneSided =
+    Boolean(parsed.originText) !== Boolean(parsed.destinationText);
+
   const shouldTryOpenAi =
     !input.deterministicOnly &&
     !deterministicStrong &&
+    !deterministicOneSided &&
     (Boolean(input.interpreter) || isOpenAiSearchEnabled());
 
   if (shouldTryOpenAi) {
@@ -242,6 +262,15 @@ export async function runMaritimeRouteSearch(
   };
 
   if (!parsed.originText || !parsed.destinationText) {
+    const ux =
+      parsed.originText && !parsed.destinationText
+        ? missingDestinationMessage(parsed.originText, language)
+        : parsed.destinationText && !parsed.originText
+          ? missingOriginMessage(parsed.destinationText, language)
+          : clarificationMessage(
+              "Could not identify both a source and destination. Try “Rotterdam to Alexandria” or “Barcelona to Algiers”.",
+              language,
+            );
     return {
       ...createIdleSearchState(),
       id: `search-${Date.now()}`,
@@ -250,14 +279,8 @@ export async function runMaritimeRouteSearch(
       parsed,
       ...interpretMeta,
       resolutionOutcome: "clarification",
-      uxMessage: clarificationMessage(
-        detResult.intent.clarificationReason,
-        language,
-      ),
-      errorMessage: clarificationMessage(
-        "Could not identify both a source and destination. Try “Rotterdam to Alexandria” or “Barcelona to Algiers”.",
-        language,
-      ),
+      uxMessage: ux,
+      errorMessage: ux,
       createdAt: now,
       updatedAt: now,
     };
@@ -291,6 +314,22 @@ export async function runMaritimeRouteSearch(
           originPorts,
           input.vessels,
         );
+        if (pair.origin.id === pair.destination.id) {
+          const ux = distinctPortsMessage(language);
+          return {
+            ...createIdleSearchState(),
+            id: `search-${Date.now()}`,
+            status: "error",
+            originalQuery: input.query,
+            parsed,
+            ...interpretMeta,
+            resolutionOutcome: "clarification",
+            uxMessage: ux,
+            errorMessage: ux,
+            createdAt: now,
+            updatedAt: now,
+          };
+        }
         return activateRouteSearch({
           originalQuery: input.query,
           parsed,
@@ -423,6 +462,25 @@ export async function runMaritimeRouteSearch(
 
   const origin = originRes.best.port;
   const destination = destRes.best.port;
+
+  if (origin.id === destination.id) {
+    const ux = distinctPortsMessage(language);
+    return {
+      ...createIdleSearchState(),
+      id: `search-${Date.now()}`,
+      status: "error",
+      originalQuery: input.query,
+      parsed,
+      origin,
+      destination,
+      ...interpretMeta,
+      resolutionOutcome: "clarification",
+      uxMessage: ux,
+      errorMessage: ux,
+      createdAt: now,
+      updatedAt: now,
+    };
+  }
 
   return activateRouteSearch({
     originalQuery: input.query,

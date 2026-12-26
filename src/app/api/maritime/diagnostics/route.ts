@@ -44,6 +44,8 @@ export async function GET() {
       positionMessages: diag.positionMessages,
       staticMessages: diag.staticMessages,
       ignoredMessages: diag.ignoredMessages,
+      ignoreReasons: diag.ignoreReasons,
+      rejectedSamples: diag.rejectedSamples,
       lastMessageAt: diag.lastMessageAt,
       lastError: diag.lastError,
       startedAt: diag.startedAt,

@@ -35,8 +35,11 @@ import {
   isSearchChromeVisible,
   setSummaryCollapsed,
 } from "@/lib/map/mapChromeUi";
-import type { Port } from "@/domain/models";
-import { createIdleSearchState } from "@/domain/search/types";
+import type { Port, Vessel } from "@/domain/models";
+import {
+  createIdleSearchState,
+  isCompleteRouteSearch,
+} from "@/domain/search/types";
 
 const MaritimeMap = dynamic(
   () => import("@/components/map/MaritimeMap").then((mod) => mod.MaritimeMap),
@@ -67,8 +70,20 @@ export function LandingExperience() {
 }
 
 function LandingExperienceInner() {
-  const { vessels, ports, feed, feedReady, isLoading, error, setMapViewport } =
-    useMaritimeData();
+  const {
+    vessels,
+    ports,
+    routes,
+    feed,
+    feedReady,
+    isLoading,
+    error,
+    setMapViewport,
+    isDemonstrationData,
+    freshCount,
+    viewportApplied,
+    loadFreshVessels,
+  } = useMaritimeData();
   const {
     search,
     isSearching,
@@ -90,21 +105,39 @@ function LandingExperienceInner() {
     setHoverTarget,
     clearHover,
   } = useMapInteraction();
-  const urlHydratedRef = useRef(false);
   const vesselHydratedRef = useRef(false);
+  const routeParamsClearedRef = useRef(false);
+  const userMovedMapRef = useRef(false);
+  const autoFitDoneRef = useRef(false);
+  const searchStatusRef = useRef(search.status);
+
+  const searchActive = isCompleteRouteSearch(search);
+  const nearbyActive = search.status === "nearby";
 
   const mapPorts = useMemo(() => {
     const byId = new Map<string, Port>();
     for (const port of ports) byId.set(port.id, port);
-    if (search.origin) byId.set(search.origin.id, search.origin);
-    if (search.destination) byId.set(search.destination.id, search.destination);
-    for (const opt of search.destinationOptions ?? []) {
-      byId.set(opt.port.id, opt.port);
+    if (searchActive) {
+      if (search.origin) byId.set(search.origin.id, search.origin);
+      if (search.destination) byId.set(search.destination.id, search.destination);
+      for (const opt of search.destinationOptions ?? []) {
+        byId.set(opt.port.id, opt.port);
+      }
     }
     return Array.from(byId.values());
-  }, [ports, search.origin, search.destination, search.destinationOptions]);
+  }, [
+    ports,
+    searchActive,
+    search.origin,
+    search.destination,
+    search.destinationOptions,
+  ]);
 
-  const searchActive = search.status === "active";
+  const mapVessels = useMemo(() => {
+    if (!nearbyActive) return vessels;
+    const ids = new Set(search.relevantVesselIds);
+    return vessels.filter((vessel) => ids.has(vessel.id));
+  }, [nearbyActive, vessels, search.relevantVesselIds]);
 
   const candidatePortIds = useMemo(() => {
     if (!searchActive || !search.destinationOptions?.length) return [];
@@ -126,6 +159,14 @@ function LandingExperienceInner() {
     zoom?: number;
     token: number;
   } | null>(null);
+  const [fitVesselBounds, setFitVesselBounds] = useState<{
+    west: number;
+    south: number;
+    east: number;
+    north: number;
+    token: number;
+  } | null>(null);
+  const [showingLiveVessels, setShowingLiveVessels] = useState(false);
 
   const focusMapOnPort = useCallback((port: Port) => {
     setFocusPort({
@@ -134,6 +175,37 @@ function LandingExperienceInner() {
       zoom: 7.2,
       token: Date.now(),
     });
+  }, []);
+
+  const fitMapToVessels = useCallback((fresh: Vessel[]) => {
+    if (fresh.length === 0) return;
+    const lats = fresh.map((vessel) => vessel.position.latitude);
+    const lons = fresh.map((vessel) => vessel.position.longitude);
+    const south = Math.min(...lats);
+    const north = Math.max(...lats);
+    const west = Math.min(...lons);
+    const east = Math.max(...lons);
+    setFitVesselBounds({
+      west: west === east ? west - 0.4 : west,
+      south: south === north ? south - 0.3 : south,
+      east: west === east ? east + 0.4 : east,
+      north: south === north ? north + 0.3 : north,
+      token: Date.now(),
+    });
+  }, []);
+
+  const showLiveVessels = useCallback(async () => {
+    setShowingLiveVessels(true);
+    try {
+      const fresh = await loadFreshVessels();
+      fitMapToVessels(fresh);
+    } finally {
+      setShowingLiveVessels(false);
+    }
+  }, [fitMapToVessels, loadFreshVessels]);
+
+  const markUserMovedMap = useCallback(() => {
+    userMovedMapRef.current = true;
   }, []);
 
   const portsById = useMemo(() => {
@@ -183,22 +255,65 @@ function LandingExperienceInner() {
 
   const handleSearchSubmit = useCallback(
     async (query: string) => {
-      await runQuery(query, vessels);
+      autoFitDoneRef.current = true;
+      const result = await runQuery(query, vessels);
+      if (result?.status === "nearby" && result.origin) {
+        focusMapOnPort(result.origin);
+      }
     },
-    [runQuery, vessels],
+    [runQuery, vessels, focusMapOnPort],
   );
 
-  // Hydrate active search from ?q= once vessels are available
   useEffect(() => {
-    if (urlHydratedRef.current || isLoading || vessels.length === 0) return;
-    const q = new URL(window.location.href).searchParams.get("q");
-    if (!q?.trim()) {
-      urlHydratedRef.current = true;
+    searchStatusRef.current = search.status;
+  }, [search.status]);
+
+  // After the first viewport-filtered AIS batch, fit once if the opening view is empty.
+  useEffect(() => {
+    if (autoFitDoneRef.current) return;
+    if (isDemonstrationData || isLoading || !feedReady || !viewportApplied) return;
+    if (searchStatusRef.current !== "idle" || userMovedMapRef.current) {
+      autoFitDoneRef.current = true;
       return;
     }
-    urlHydratedRef.current = true;
-    void runQuery(q, vessels);
-  }, [isLoading, vessels, runQuery]);
+    if (vessels.length > 0) {
+      autoFitDoneRef.current = true;
+      return;
+    }
+    if (freshCount <= 0) return;
+
+    autoFitDoneRef.current = true;
+    void (async () => {
+      const fresh = await loadFreshVessels();
+      if (userMovedMapRef.current || searchStatusRef.current !== "idle") return;
+      fitMapToVessels(fresh);
+    })();
+  }, [
+    feedReady,
+    fitMapToVessels,
+    freshCount,
+    isDemonstrationData,
+    isLoading,
+    loadFreshVessels,
+    vessels.length,
+    viewportApplied,
+  ]);
+
+  // Fresh load / refresh must stay on the default ship view.
+  useEffect(() => {
+    if (routeParamsClearedRef.current) return;
+    routeParamsClearedRef.current = true;
+    const url = new URL(window.location.href);
+    const hadRouteParams =
+      url.searchParams.has("q") ||
+      url.searchParams.has("from") ||
+      url.searchParams.has("to");
+    if (!hadRouteParams) return;
+    url.searchParams.delete("q");
+    url.searchParams.delete("from");
+    url.searchParams.delete("to");
+    window.history.replaceState({}, "", url.pathname + url.search);
+  }, []);
 
   useEffect(() => {
     if (vesselHydratedRef.current || isLoading || vessels.length === 0) return;
@@ -207,9 +322,9 @@ function LandingExperienceInner() {
     if (vesselId) selectVessel(vesselId);
   }, [isLoading, vessels, selectVessel]);
 
-  // Recalculate corridor relevance when live AIS snapshot updates (not per frame)
+  // Recalculate corridor / nearby relevance when the vessel snapshot updates.
   useEffect(() => {
-    if (search.status !== "active") return;
+    if (search.status !== "active" && search.status !== "nearby") return;
     refreshRelevance(vessels);
   }, [vessels, search.status, refreshRelevance]);
 
@@ -243,7 +358,7 @@ function LandingExperienceInner() {
   const beginCommercial = useCallback(
     (workflow: "price" | "reservation") => {
       const contextSearch =
-        search.status === "active"
+        isCompleteRouteSearch(search)
           ? search
           : {
               ...createIdleSearchState(),
@@ -268,17 +383,19 @@ function LandingExperienceInner() {
       {!isLoading && !error ? (
         <MaritimeMap
           key={`${DEFAULT_MAP_FOUNDATION_ID}:${theme.id}`}
-          vessels={vessels}
+          vessels={mapVessels}
           ports={mapPorts}
-          routes={[]}
-          allowDemoAnimation={false}
+          routes={routes}
+          allowDemoAnimation={isDemonstrationData}
           initialView={mapInitialView}
           corridor={searchActive ? search.corridor : null}
           originPortId={searchActive ? search.origin?.id : null}
           destinationPortId={searchActive ? search.destination?.id : null}
           candidatePortIds={candidatePortIds}
           highlightCandidatePortId={highlightCandidatePortId}
-          relevantVesselIds={searchActive ? search.relevantVesselIds : []}
+          relevantVesselIds={
+            searchActive || nearbyActive ? search.relevantVesselIds : []
+          }
           searchActive={searchActive}
           visualTheme={theme}
           mapFoundationId={DEFAULT_MAP_FOUNDATION_ID}
@@ -286,12 +403,14 @@ function LandingExperienceInner() {
             searchActive ? search.parsed?.detectedLanguage ?? null : null
           }
           focusPort={focusPort}
+          fitVesselBounds={fitVesselBounds}
           onVesselHover={onVesselHover}
           onPortHover={onPortHover}
           onVesselClick={selectVessel}
           onPortClick={selectPort}
           onMapClick={clearSelection}
           onViewportChange={setMapViewport}
+          onUserCameraChange={markUserMovedMap}
         />
       ) : null}
 
@@ -346,11 +465,55 @@ function LandingExperienceInner() {
                 embedded
                 onSubmit={handleSearchSubmit}
                 isSearching={isSearching}
-                hideSuggestions={searchActive}
+                hideSuggestions={searchActive || nearbyActive}
                 submittedQuery={search.status === "idle" ? "" : search.originalQuery}
               />
             </div>
           </div>
+          {feedReady &&
+          !isDemonstrationData &&
+          vessels.length === 0 &&
+          search.status === "idle" ? (
+            <div className="mt-3 flex justify-center px-6">
+              <div
+                className="pointer-events-auto max-w-md rounded-2xl border px-4 py-3 text-center text-sm backdrop-blur-md"
+                style={{
+                  borderColor: "var(--cc-chrome-border, rgba(255,255,255,0.12))",
+                  background: "var(--cc-glass, rgba(8,16,28,0.72))",
+                  color: "var(--cc-title, #e8eef5)",
+                }}
+              >
+                {freshCount > 0 ? (
+                  <>
+                    <p>No vessel positions in this view.</p>
+                    <button
+                      type="button"
+                      onClick={() => void showLiveVessels()}
+                      disabled={showingLiveVessels}
+                      className="mt-2 rounded-full border px-3 py-1 text-[11px] font-semibold tracking-wide transition hover:opacity-90 disabled:opacity-50"
+                      style={{
+                        borderColor: "var(--cc-chrome-border, rgba(255,255,255,0.12))",
+                        background: "var(--cc-cta-bg, rgba(45,212,191,0.9))",
+                        color: "var(--cc-cta-fg, #042f2e)",
+                      }}
+                    >
+                      {showingLiveVessels ? "Finding live vessels…" : "Show live vessels"}
+                    </button>
+                  </>
+                ) : (
+                  <p>
+                    {feed.availability === "unavailable" || feed.source === "none"
+                      ? "No live vessel positions are available."
+                      : feed.availability === "disconnected"
+                        ? "AISStream disconnected. No fresh vessel positions are available."
+                        : feed.availability === "connecting"
+                          ? "AISStream connecting. No fresh vessel positions yet."
+                          : "AISStream has no fresh vessel positions."}
+                  </p>
+                )}
+              </div>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -387,7 +550,11 @@ function LandingExperienceInner() {
 
       {feedReady && searchChromeVisible ? (
         <div className="pointer-events-none absolute bottom-24 left-4 z-10">
-          <AisStatusChip feed={feed} visibleVessels={vessels.length} />
+          <AisStatusChip
+            feed={feed}
+            visibleVessels={vessels.length}
+            demonstration={isDemonstrationData}
+          />
         </div>
       ) : null}
 

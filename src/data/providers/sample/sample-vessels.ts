@@ -1,26 +1,13 @@
 import type { MaritimeRoute, Vessel } from "@/domain/models";
-import { chainMaritimeWaypoints, maritimeArc } from "@/lib/map/routes";
-import { PORT_COORDS } from "./sample-ports";
+import { interpolateAlongRoute } from "@/lib/map/geo";
+import { buildSampleSeaPath } from "./sample-sea-lanes";
 
-const P = PORT_COORDS;
-
-function posOnArc(
+function posOnSeaPath(
   fromId: string,
   toId: string,
   t: number,
-  preferSouth = true,
 ): { longitude: number; latitude: number; course: number } {
-  const arc = maritimeArc(P[fromId], P[toId], { segments: 12, preferSouth });
-  const idx = Math.min(arc.length - 2, Math.max(0, Math.floor(t * (arc.length - 1))));
-  const a = arc[idx];
-  const b = arc[Math.min(arc.length - 1, idx + 1)];
-  const bearing =
-    (Math.atan2(b.longitude - a.longitude, b.latitude - a.latitude) * 180) / Math.PI;
-  return {
-    longitude: a.longitude + (b.longitude - a.longitude) * 0.35,
-    latitude: a.latitude + (b.latitude - a.latitude) * 0.35,
-    course: (bearing + 360) % 360,
-  };
+  return interpolateAlongRoute(buildSampleSeaPath(fromId, toId), t);
 }
 
 /**
@@ -37,7 +24,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Steel & project cargo",
     flag: "Greece",
     ...(() => {
-      const p = posOnArc("port-piraeus", "port-alexandria", 0.35);
+      const p = posOnSeaPath("port-piraeus", "port-alexandria", 0.35);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -69,7 +56,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Steel products",
     flag: "Greece",
     ...(() => {
-      const p = posOnArc("port-piraeus", "port-said", 0.55);
+      const p = posOnSeaPath("port-piraeus", "port-said", 0.55);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -100,7 +87,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Dry bulk",
     flag: "Norway",
     ...(() => {
-      const p = posOnArc("port-hamburg", "port-alexandria", 0.42, true);
+      const p = posOnSeaPath("port-hamburg", "port-alexandria", 0.42);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -131,7 +118,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Dry bulk",
     flag: "Liberia",
     ...(() => {
-      const p = posOnArc("port-hamburg", "port-algeciras", 0.28);
+      const p = posOnSeaPath("port-hamburg", "port-algeciras", 0.28);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -157,7 +144,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Containers",
     flag: "Netherlands",
     ...(() => {
-      const p = posOnArc("port-rotterdam", "port-singapore", 0.18);
+      const p = posOnSeaPath("port-rotterdam", "port-singapore", 0.18);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -184,7 +171,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Containers",
     flag: "Belgium",
     ...(() => {
-      const p = posOnArc("port-antwerp", "port-algeciras", 0.4);
+      const p = posOnSeaPath("port-antwerp", "port-algeciras", 0.4);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -210,7 +197,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Machinery & breakbulk",
     flag: "Malta",
     ...(() => {
-      const p = posOnArc("port-rotterdam", "port-alexandria", 0.55);
+      const p = posOnSeaPath("port-rotterdam", "port-alexandria", 0.55);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -241,7 +228,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Project cargo",
     flag: "Netherlands",
     ...(() => {
-      const p = posOnArc("port-antwerp", "port-istanbul", 0.48);
+      const p = posOnSeaPath("port-antwerp", "port-istanbul", 0.48);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -267,7 +254,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Containers",
     flag: "Türkiye",
     ...(() => {
-      const p = posOnArc("port-istanbul", "port-piraeus", 0.5);
+      const p = posOnSeaPath("port-istanbul", "port-piraeus", 0.5);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -312,7 +299,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Containers",
     flag: "Singapore",
     ...(() => {
-      const p = posOnArc("port-said", "port-jebel-ali", 0.35);
+      const p = posOnSeaPath("port-said", "port-jebel-ali", 0.35);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -338,7 +325,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Liquid bulk",
     flag: "Marshall Islands",
     ...(() => {
-      const p = posOnArc("port-jebel-ali", "port-algeciras", 0.25);
+      const p = posOnSeaPath("port-jebel-ali", "port-algeciras", 0.25);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -363,7 +350,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Containers",
     flag: "Hong Kong",
     ...(() => {
-      const p = posOnArc("port-singapore", "port-shanghai", 0.4);
+      const p = posOnSeaPath("port-singapore", "port-shanghai", 0.4);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -389,7 +376,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Containers",
     flag: "Singapore",
     ...(() => {
-      const p = posOnArc("port-shanghai", "port-los-angeles", 0.45, false);
+      const p = posOnSeaPath("port-shanghai", "port-los-angeles", 0.45);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -415,7 +402,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Vehicles & rolling cargo",
     flag: "Bahamas",
     ...(() => {
-      const p = posOnArc("port-hamburg", "port-algeciras", 0.62);
+      const p = posOnSeaPath("port-hamburg", "port-algeciras", 0.62);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -440,7 +427,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Vehicles",
     flag: "Italy",
     ...(() => {
-      const p = posOnArc("port-algeciras", "port-piraeus", 0.45);
+      const p = posOnSeaPath("port-algeciras", "port-piraeus", 0.45);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -465,7 +452,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Steel products",
     flag: "Finland",
     ...(() => {
-      const p = posOnArc("port-hamburg", "port-piraeus", 0.5);
+      const p = posOnSeaPath("port-hamburg", "port-piraeus", 0.5);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -495,7 +482,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Containers",
     flag: "Germany",
     ...(() => {
-      const p = posOnArc("port-rotterdam", "port-hamburg", 0.5, false);
+      const p = posOnSeaPath("port-rotterdam", "port-hamburg", 0.5);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -521,7 +508,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Agricultural bulk",
     flag: "Türkiye",
     ...(() => {
-      const p = posOnArc("port-istanbul", "port-alexandria", 0.4);
+      const p = posOnSeaPath("port-istanbul", "port-alexandria", 0.4);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -547,7 +534,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Breakbulk",
     flag: "Cyprus",
     ...(() => {
-      const p = posOnArc("port-said", "port-jebel-ali", 0.6);
+      const p = posOnSeaPath("port-said", "port-jebel-ali", 0.6);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -572,7 +559,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Refined products",
     flag: "Malta",
     ...(() => {
-      const p = posOnArc("port-algeciras", "port-rotterdam", 0.35);
+      const p = posOnSeaPath("port-algeciras", "port-rotterdam", 0.35);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -597,7 +584,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Containers",
     flag: "Greece",
     ...(() => {
-      const p = posOnArc("port-piraeus", "port-istanbul", 0.3);
+      const p = posOnSeaPath("port-piraeus", "port-istanbul", 0.3);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -623,7 +610,7 @@ export const SAMPLE_VESSELS: Vessel[] = [
     cargoCategory: "Containers",
     flag: "UAE",
     ...(() => {
-      const p = posOnArc("port-jebel-ali", "port-singapore", 0.33);
+      const p = posOnSeaPath("port-jebel-ali", "port-singapore", 0.33);
       return {
         position: { longitude: p.longitude, latitude: p.latitude },
         course: p.course,
@@ -668,60 +655,45 @@ function route(
   originPortId: string,
   destinationPortId: string,
   via: string[] = [],
-  bulge = 0.16,
 ): MaritimeRoute {
-  const points = [P[originPortId], ...via.map((v) => P[v]), P[destinationPortId]];
   return {
     id,
     originPortId,
     destinationPortId,
-    waypoints: chainMaritimeWaypoints(points, { segmentsPerLeg: 7, bulge }),
+    waypoints: buildSampleSeaPath(originPortId, destinationPortId, via),
   };
 }
 
 export const SAMPLE_ROUTES: MaritimeRoute[] = [
-  route("rte-piraeus-alexandria", "port-piraeus", "port-alexandria", [], 0.12),
-  route("rte-piraeus-said", "port-piraeus", "port-said", [], 0.1),
-  route(
-    "rte-hamburg-alexandria",
-    "port-hamburg",
-    "port-alexandria",
-    ["port-algeciras"],
-    0.14,
-  ),
-  route("rte-hamburg-algeciras", "port-hamburg", "port-algeciras", [], 0.18),
-  route(
-    "rte-rotterdam-singapore",
-    "port-rotterdam",
-    "port-singapore",
-    ["port-algeciras", "port-said", "port-jebel-ali"],
-    0.1,
-  ),
-  route("rte-antwerp-algeciras", "port-antwerp", "port-algeciras", [], 0.18),
-  route(
-    "rte-rotterdam-alexandria",
-    "port-rotterdam",
-    "port-alexandria",
-    ["port-algeciras"],
-    0.12,
-  ),
-  route(
-    "rte-antwerp-istanbul",
-    "port-antwerp",
-    "port-istanbul",
-    ["port-algeciras", "port-piraeus"],
-    0.1,
-  ),
-  route("rte-istanbul-piraeus", "port-istanbul", "port-piraeus", [], 0.08),
-  route("rte-said-jebel", "port-said", "port-jebel-ali", [], 0.12),
-  route("rte-jebel-algeciras", "port-jebel-ali", "port-algeciras", ["port-said"], 0.1),
-  route("rte-singapore-shanghai", "port-singapore", "port-shanghai", [], 0.12),
-  route("rte-shanghai-lax", "port-shanghai", "port-los-angeles", [], 0.22),
-  route("rte-algeciras-piraeus", "port-algeciras", "port-piraeus", [], 0.1),
-  route("rte-hamburg-piraeus", "port-hamburg", "port-piraeus", ["port-algeciras"], 0.12),
-  route("rte-rotterdam-hamburg", "port-rotterdam", "port-hamburg", [], 0.05),
-  route("rte-istanbul-alexandria", "port-istanbul", "port-alexandria", [], 0.1),
-  route("rte-algeciras-rotterdam", "port-algeciras", "port-rotterdam", [], 0.16),
-  route("rte-piraeus-istanbul", "port-piraeus", "port-istanbul", [], 0.08),
-  route("rte-jebel-singapore", "port-jebel-ali", "port-singapore", [], 0.12),
+  route("rte-piraeus-alexandria", "port-piraeus", "port-alexandria"),
+  route("rte-piraeus-said", "port-piraeus", "port-said"),
+  route("rte-hamburg-alexandria", "port-hamburg", "port-alexandria", [
+    "port-algeciras",
+  ]),
+  route("rte-hamburg-algeciras", "port-hamburg", "port-algeciras"),
+  route("rte-rotterdam-singapore", "port-rotterdam", "port-singapore", [
+    "port-algeciras",
+    "port-said",
+    "port-jebel-ali",
+  ]),
+  route("rte-antwerp-algeciras", "port-antwerp", "port-algeciras"),
+  route("rte-rotterdam-alexandria", "port-rotterdam", "port-alexandria", [
+    "port-algeciras",
+  ]),
+  route("rte-antwerp-istanbul", "port-antwerp", "port-istanbul", [
+    "port-algeciras",
+    "port-piraeus",
+  ]),
+  route("rte-istanbul-piraeus", "port-istanbul", "port-piraeus"),
+  route("rte-said-jebel", "port-said", "port-jebel-ali"),
+  route("rte-jebel-algeciras", "port-jebel-ali", "port-algeciras", ["port-said"]),
+  route("rte-singapore-shanghai", "port-singapore", "port-shanghai"),
+  route("rte-shanghai-lax", "port-shanghai", "port-los-angeles"),
+  route("rte-algeciras-piraeus", "port-algeciras", "port-piraeus"),
+  route("rte-hamburg-piraeus", "port-hamburg", "port-piraeus", ["port-algeciras"]),
+  route("rte-rotterdam-hamburg", "port-rotterdam", "port-hamburg"),
+  route("rte-istanbul-alexandria", "port-istanbul", "port-alexandria"),
+  route("rte-algeciras-rotterdam", "port-algeciras", "port-rotterdam"),
+  route("rte-piraeus-istanbul", "port-piraeus", "port-istanbul"),
+  route("rte-jebel-singapore", "port-jebel-ali", "port-singapore"),
 ];

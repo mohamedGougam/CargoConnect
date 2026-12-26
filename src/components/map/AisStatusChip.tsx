@@ -9,19 +9,43 @@ import {
 interface AisStatusChipProps {
   feed: AisFeedStatus;
   visibleVessels: number;
+  demonstration?: boolean;
+}
+
+function liveStatusLine(
+  feed: AisFeedStatus,
+  visibleVessels: number,
+): string {
+  const updated = formatAisReportedAt(feed.lastUpdate);
+  const staleNote =
+    visibleVessels > 0 ? " · last known positions" : "";
+
+  if (feed.availability === "unavailable") {
+    return LIVE_VESSEL_UNAVAILABLE_MESSAGE;
+  }
+  if (feed.availability === "connecting") {
+    return `AISStream connecting${updated ? ` · last report ${updated}` : ""}`;
+  }
+  if (feed.availability === "disconnected") {
+    return `AISStream disconnected${updated ? ` · last report ${updated}` : ""}${staleNote} · ${visibleVessels} in view`;
+  }
+  if (feed.availability === "quiet") {
+    return `AISStream connected · no fresh positions${updated ? ` since ${updated}` : ""}${staleNote} · ${visibleVessels} in view`;
+  }
+  return `AISStream${updated ? ` · latest report ${updated}` : ""} · ${visibleVessels} in view`;
 }
 
 /**
  * Compact AIS provenance for the map. Not a diagnostics panel.
  */
-export function AisStatusChip({ feed, visibleVessels }: AisStatusChipProps) {
-  const updated = formatAisReportedAt(feed.lastUpdate);
-  const line =
-    feed.availability === "unavailable"
-      ? LIVE_VESSEL_UNAVAILABLE_MESSAGE
-      : feed.availability === "quiet"
-        ? `AIS connected · no fresh positions${updated ? ` since ${updated}` : ""} · ${visibleVessels} in view`
-        : `AIS receiving${updated ? ` · ${updated}` : ""} · ${visibleVessels} in view`;
+export function AisStatusChip({
+  feed,
+  visibleVessels,
+  demonstration = false,
+}: AisStatusChipProps) {
+  const line = demonstration
+    ? `Demonstration data · not live AIS · ${visibleVessels} sample vessels`
+    : liveStatusLine(feed, visibleVessels);
 
   return (
     <div
@@ -36,7 +60,7 @@ export function AisStatusChip({ feed, visibleVessels }: AisStatusChipProps) {
       <span className="mx-1.5 opacity-40" aria-hidden>
         ·
       </span>
-      <span>Development feed</span>
+      <span>{demonstration ? "Sample catalogue" : "AISStream"}</span>
     </div>
   );
 }

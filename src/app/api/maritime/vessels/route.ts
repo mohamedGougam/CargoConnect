@@ -8,6 +8,7 @@ import {
   ensureAisIngestStarted,
   getAisIngestDiagnostics,
   getVesselSnapshot,
+  isAisIngestPaused,
   registerAisViewportInterest,
 } from "@/server/maritime/ais/ingest";
 
@@ -103,11 +104,14 @@ export async function GET(request: Request) {
       fallback: false,
       vessels: [],
       count: 0,
+      freshCount: 0,
       message: LIVE_VESSEL_UNAVAILABLE_MESSAGE,
     });
   }
 
-  await ensureAisIngestStarted();
+  if (!isAisIngestPaused()) {
+    await ensureAisIngestStarted();
+  }
 
   if (
     minLat !== undefined &&
@@ -132,11 +136,14 @@ export async function GET(request: Request) {
     zoom: zoom ?? undefined,
     freshness: freshness ?? "all",
   }).filter((vessel) => vessel.meta?.source === "AISSTREAM");
+  const freshCount = getVesselSnapshot({ freshness: "live" }).filter(
+    (vessel) => vessel.meta?.source === "AISSTREAM",
+  ).length;
 
   const diag = getAisIngestDiagnostics();
   const feed = classifyAisFeed({
     canConnect: true,
-    connectionState: diag.connectionState,
+    connectionState: isAisIngestPaused() ? "disconnected" : diag.connectionState,
     lastMessageAt: diag.lastMessageAt,
   });
 
@@ -150,6 +157,7 @@ export async function GET(request: Request) {
       feed.availability === "unavailable" ? LIVE_VESSEL_UNAVAILABLE_MESSAGE : null,
     vessels,
     count: vessels.length,
+    freshCount,
     viewport: {
       minLat: minLat ?? null,
       maxLat: maxLat ?? null,

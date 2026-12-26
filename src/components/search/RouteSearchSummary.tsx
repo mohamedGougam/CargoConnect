@@ -49,13 +49,43 @@ export function RouteSearchSummary({
   if (search.status === "loading") {
     return (
       <div
-        className={`pointer-events-none absolute inset-x-0 z-20 flex justify-center px-3 ${PANEL_TOP}`}
+        className={`pointer-events-auto absolute inset-x-0 z-20 flex justify-center px-3 ${PANEL_TOP}`}
       >
-        <div className="cc-float-panel rounded-lg px-3 py-2 text-[11px] backdrop-blur-[6px]">
-          <p className="font-medium tracking-tight">Framing corridor…</p>
-          <p className="mt-0.5 text-[10px] text-teal-100/55">
-            Resolving ports and comparing estimated maritime distance
-          </p>
+        <div className="cc-float-panel flex max-w-lg items-start gap-2.5 rounded-lg px-3 py-2 text-[11px] backdrop-blur-[6px]">
+          <div className="min-w-0 flex-1">
+            <p className="font-medium tracking-tight">Framing corridor…</p>
+            <p
+              className="mt-0.5 text-[10px]"
+              style={{ color: "var(--cc-muted, #94a3b8)" }}
+            >
+              Resolving ports and comparing estimated maritime distance
+            </p>
+          </div>
+          <ClearSearchButton onClear={onClear} />
+        </div>
+      </div>
+    );
+  }
+
+  if (search.status === "nearby" && search.origin) {
+    const count = search.relevantVesselIds.length;
+    return (
+      <div
+        className={`pointer-events-auto absolute inset-x-0 z-20 flex justify-center px-3 ${PANEL_TOP}`}
+      >
+        <div className="cc-float-panel flex max-w-lg items-start gap-2.5 rounded-lg px-3 py-2.5 text-[11px] backdrop-blur-[6px]">
+          <div className="min-w-0 flex-1">
+            <p className="font-medium tracking-tight">
+              Ships near {search.origin.name}
+            </p>
+            <p
+              className="mt-0.5 text-[10px]"
+              style={{ color: "var(--cc-muted, #94a3b8)" }}
+            >
+              {count} matching vessel{count === 1 ? "" : "s"}
+            </p>
+          </div>
+          <ClearSearchButton onClear={onClear} />
         </div>
       </div>
     );
@@ -65,7 +95,8 @@ export function RouteSearchSummary({
     const title =
       search.resolutionOutcome === "catalogue_no_match"
         ? "Catalogue coverage"
-        : search.status === "ambiguous"
+        : search.resolutionOutcome === "clarification" ||
+            search.status === "ambiguous"
           ? search.resolutionOutcome === "clarification"
             ? "One more detail"
             : "A few matching ports"
@@ -91,13 +122,7 @@ export function RouteSearchSummary({
               <AmbiguousHints search={search} />
             ) : null}
           </div>
-          <button
-            type="button"
-            onClick={onClear}
-            className="shrink-0 rounded border border-white/12 px-2 py-0.5 text-[10px] text-slate-300 transition hover:border-white/25 hover:text-white"
-          >
-            Clear
-          </button>
+          <ClearSearchButton onClear={onClear} />
         </div>
       </div>
     );
@@ -130,31 +155,34 @@ export function RouteSearchSummary({
       <div
         className={`pointer-events-auto absolute inset-x-0 z-20 flex justify-center px-3 ${PANEL_TOP}`}
       >
-        <button
-          type="button"
-          onClick={() => onCollapsedChange?.(false)}
-          aria-label="Expand route details"
-          title="Expand route details"
-          className="cc-float-panel flex max-w-md items-center gap-2 rounded-lg px-2.5 py-1.5 text-left backdrop-blur-[6px] transition"
-        >
-          <p className="min-w-0 flex-1 truncate text-[11px] font-medium tracking-tight">
-            <span className="text-emerald-200/95">{search.origin.name}</span>
-            <span className="mx-1 text-teal-300/65">→</span>
-            <span className="text-sky-200/95">{search.destination.name}</span>
-            {distanceNm != null ? (
-              <span className="ml-1.5 font-normal text-slate-400">
-                · {Math.round(distanceNm).toLocaleString("en-US")} nm
-              </span>
-            ) : (
-              <span className="ml-1.5 font-normal text-slate-400">
-                · {count} vessel{count === 1 ? "" : "s"}
-              </span>
-            )}
-          </p>
-          <span className="shrink-0 text-[10px] text-slate-400" aria-hidden>
-            ▾
-          </span>
-        </button>
+        <div className="cc-float-panel flex max-w-md items-center gap-2 rounded-lg px-2.5 py-1.5 backdrop-blur-[6px]">
+          <button
+            type="button"
+            onClick={() => onCollapsedChange?.(false)}
+            aria-label="Expand route details"
+            title="Expand route details"
+            className="flex min-w-0 flex-1 items-center gap-2 text-left transition"
+          >
+            <p className="min-w-0 flex-1 truncate text-[11px] font-medium tracking-tight">
+              <span className="text-emerald-200/95">{search.origin.name}</span>
+              <span className="mx-1 text-teal-300/65">→</span>
+              <span className="text-sky-200/95">{search.destination.name}</span>
+              {distanceNm != null ? (
+                <span className="ml-1.5 font-normal text-slate-400">
+                  · {Math.round(distanceNm).toLocaleString("en-US")} nm
+                </span>
+              ) : (
+                <span className="ml-1.5 font-normal text-slate-400">
+                  · {count} vessel{count === 1 ? "" : "s"}
+                </span>
+              )}
+            </p>
+            <span className="text-[10px]" style={{ color: "var(--cc-muted, #94a3b8)" }} aria-hidden>
+              ▾
+            </span>
+          </button>
+          <ClearSearchButton onClear={onClear} />
+        </div>
       </div>
     );
   }
@@ -179,20 +207,15 @@ export function RouteSearchSummary({
               </p>
             ) : null}
           </div>
-          <div className="flex shrink-0 items-center gap-0.5">
-            <button
-              type="button"
-              onClick={onClear}
-              className="rounded px-1.5 py-0.5 text-[9px] text-slate-500 transition hover:bg-white/[0.04] hover:text-slate-300"
-            >
-              Clear
-            </button>
+          <div className="flex shrink-0 items-center gap-1">
+            <ClearSearchButton onClear={onClear} />
             <button
               type="button"
               onClick={() => onCollapsedChange?.(true)}
               aria-label="Collapse route details"
               title="Collapse"
-              className="flex h-5 w-5 items-center justify-center rounded text-[10px] text-slate-400 transition hover:bg-white/[0.05] hover:text-slate-200"
+              className="flex h-6 w-6 items-center justify-center rounded text-[11px] transition hover:opacity-80"
+              style={{ color: "var(--cc-muted, #94a3b8)" }}
             >
               <span aria-hidden>▴</span>
             </button>
@@ -212,7 +235,9 @@ export function RouteSearchSummary({
         {/* Optional metadata */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-400/90">
           <span>
-            {count} corridor-relevant vessel{count === 1 ? "" : "s"}
+            {count === 0
+              ? "No live vessels found along this route."
+              : `${count} corridor-relevant vessel${count === 1 ? "" : "s"}`}
           </span>
           {cargoLine ? (
             <>
@@ -248,6 +273,27 @@ export function RouteSearchSummary({
         </Link>
       </div>
     </div>
+  );
+}
+
+function ClearSearchButton({
+  onClear,
+}: {
+  onClear: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClear}
+      className="shrink-0 rounded-md border px-2 py-0.5 text-[11px] font-semibold tracking-wide transition hover:opacity-90"
+      style={{
+        borderColor: "var(--cc-chrome-border, rgba(255,255,255,0.18))",
+        background: "var(--cc-accent-soft, rgba(45,212,191,0.16))",
+        color: "var(--cc-title, #e8eef5)",
+      }}
+    >
+      Clear
+    </button>
   );
 }
 

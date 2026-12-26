@@ -19,6 +19,10 @@ export class CompositeMaritimeDataProvider implements MaritimeDataProvider {
     return this.live.readFeedStatus();
   }
 
+  readFreshCount(): number {
+    return this.live.readFreshCount();
+  }
+
   async getVessels(options?: MaritimeViewportQuery): Promise<Vessel[]> {
     return this.live.getVessels(options);
   }

@@ -1,4 +1,5 @@
 import type { VesselStatus } from "@/domain/models";
+import { isClearlyInland } from "@/lib/geo/navigableWater";
 import {
   normalizeDestinationDisplay,
   normalizeDestinationRaw,
@@ -50,6 +51,19 @@ export function applyPositionUpdate(
   update: PositionUpdate,
 ): VesselState | null {
   if (!isUsableAisPosition(update.latitude, update.longitude)) return null;
+
+  if (isClearlyInland(update.latitude, update.longitude)) {
+    if (
+      existing &&
+      existing.latitude !== undefined &&
+      existing.longitude !== undefined &&
+      existing.lastPositionAt &&
+      !isClearlyInland(existing.latitude, existing.longitude)
+    ) {
+      return existing;
+    }
+    return null;
+  }
 
   const state = existing ?? createEmptyVesselState(update.mmsi);
   state.latitude = update.latitude;

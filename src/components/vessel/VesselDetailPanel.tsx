@@ -127,9 +127,9 @@ export function VesselDetailPanel({
             vessel.meta?.freshness === "live"
               ? "Current reported position"
               : vessel.meta?.freshness === "stale"
-                ? "Older reported position"
+                ? "Last known position"
                 : vessel.meta?.source === "AISSTREAM"
-                  ? "Not recent enough to treat as the current location"
+                  ? "Stale last known position"
                   : undefined
           }
           fallback="Not available"

@@ -47,7 +47,7 @@ function vessel(): Vessel {
     name: "Example",
     type: "tanker",
     cargoCategory: "Tanker",
-    position: { latitude: 31, longitude: 32 },
+    position: { latitude: 35.95, longitude: -5.35 },
     course: 20,
     heading: 180,
     speed: 12,

@@ -12,6 +12,8 @@ export interface ParsedMaritimeQuery {
   rawQuery: string;
   originText?: string;
   destinationText?: string;
+  /** Single-place vessel lookup, e.g. “Ships near Rotterdam”. */
+  nearbyText?: string;
   cargo?: SearchCargoInfo;
   vesselType?: VesselType;
   /** How the query was interpreted. */
@@ -71,7 +73,7 @@ export interface SmartPortOption {
  */
 export interface RouteSearchState {
   id: string;
-  status: "idle" | "loading" | "active" | "ambiguous" | "error";
+  status: "idle" | "loading" | "active" | "nearby" | "ambiguous" | "error";
   originalQuery: string;
   parsed?: ParsedMaritimeQuery;
   origin?: Port;
@@ -111,6 +113,15 @@ export interface RouteSearchState {
   originSelectionReason?: "shortest_maritime_distance" | "exact" | "user_selected";
   createdAt: string;
   updatedAt: string;
+}
+
+/** True only when a submitted search resolved two distinct ports and a corridor. */
+export function isCompleteRouteSearch(search: RouteSearchState): boolean {
+  return (
+    search.status === "active" &&
+    Boolean(search.origin && search.destination && search.corridor) &&
+    search.origin!.id !== search.destination!.id
+  );
 }
 
 export function createIdleSearchState(): RouteSearchState {

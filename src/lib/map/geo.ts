@@ -1,6 +1,7 @@
 import type { FeatureCollection, LineString, Point } from "geojson";
 import type { GeoPoint, MaritimeRoute, Port, Vessel, VesselType } from "@/domain/models";
 import type { MaritimeCorridor } from "@/domain/search/types";
+import { isClearlyInland } from "@/lib/geo/navigableWater";
 import { vesselIconId } from "@/lib/map/vesselIcons";
 import { classifyVesselMotion, markerBearing } from "@/lib/maritime/vesselPresentation";
 
@@ -32,6 +33,11 @@ export function vesselsToGeoJSON(
     type: "FeatureCollection",
     features: vessels
       .filter((vessel) => vessel.meta?.freshness !== "very_stale")
+      .filter(
+        (vessel) =>
+          vessel.meta?.source !== "AISSTREAM" ||
+          !isClearlyInland(vessel.position.latitude, vessel.position.longitude),
+      )
       .map((vessel) => {
       const relevant = searchActive && relevantIds?.has(vessel.id) ? 1 : 0;
       const muted = searchActive && !relevant ? 1 : 0;
@@ -168,11 +174,25 @@ export function interpolateAlongRoute(
   const localT = scaled - i;
   const a = waypoints[i];
   const b = waypoints[i + 1];
-  const longitude = a.longitude + (b.longitude - a.longitude) * localT;
+  const dLon = shortestLonDelta(a.longitude, b.longitude);
+  const longitude = normalizeLon(a.longitude + dLon * localT);
   const latitude = a.latitude + (b.latitude - a.latitude) * localT;
-  const dLon = b.longitude - a.longitude;
   const dLat = b.latitude - a.latitude;
   const bearing = ((Math.atan2(dLon, dLat) * 180) / Math.PI + 360) % 360;
 
   return { longitude, latitude, course: bearing };
+}
+
+function shortestLonDelta(from: number, to: number): number {
+  let delta = to - from;
+  while (delta > 180) delta -= 360;
+  while (delta < -180) delta += 360;
+  return delta;
+}
+
+function normalizeLon(lon: number): number {
+  let value = lon;
+  while (value > 180) value -= 360;
+  while (value < -180) value += 360;
+  return value;
 }

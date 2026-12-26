@@ -15,6 +15,7 @@ export interface MaritimeDataProvider {
    */
   readonly statusLabel: string;
   readFeedStatus?(): AisFeedStatus;
+  readFreshCount?(): number;
   getVessels(options?: MaritimeViewportQuery): Promise<Vessel[]>;
   getPorts(options?: MaritimeViewportQuery): Promise<Port[]>;
   getRoutes(): Promise<MaritimeRoute[]>;

@@ -28,8 +28,14 @@ export interface MaritimeDataset {
   feedReady: boolean;
   isLoading: boolean;
   error: string | null;
+  /** Fresh AIS positions in the server cache, including outside the current view. */
+  freshCount: number;
+  /** True after a successful load that used the current map viewport. */
+  viewportApplied: boolean;
   /** Report map camera so live modes fetch viewport AIS. */
   setMapViewport: (viewport: MapViewportState) => void;
+  /** Load fresh AIS positions without a viewport filter. */
+  loadFreshVessels: () => Promise<Vessel[]>;
 }
 
 const DEFAULT_POLL_MS = 10_000;
@@ -41,8 +47,11 @@ const UNAVAILABLE_FEED: AisFeedStatus = {
   lastUpdate: null,
 };
 
-function operationalProvider() {
+async function resolveProvider() {
   const mode = getClientMaritimeMode();
+  if (mode === "sample") {
+    return createMaritimeDataProvider("sample");
+  }
   return mode === "live"
     ? createMaritimeDataProvider("live")
     : createMaritimeDataProvider("composite");
@@ -62,6 +71,8 @@ export function useMaritimeData(): MaritimeDataset {
   const [feedReady, setFeedReady] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [freshCount, setFreshCount] = useState(0);
+  const [viewportApplied, setViewportApplied] = useState(false);
 
   const viewportRef = useRef<MaritimeViewportQuery | null>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -74,26 +85,32 @@ export function useMaritimeData(): MaritimeDataset {
       setError(null);
     }
     try {
-      const provider = operationalProvider();
+      const provider = await resolveProvider();
       const vp = viewportRef.current ?? undefined;
-      const [nextVessels, nextPorts] = await Promise.all([
+      const [nextVessels, nextPorts, nextRoutes] = await Promise.all([
         provider.getVessels(vp),
         provider.getPorts(vp),
+        provider.getRoutes(),
       ]);
       if (gen !== loadGen.current) return;
+      const demonstration = provider.isDemonstrationData;
       const nextFeed = provider.readFeedStatus?.() ?? UNAVAILABLE_FEED;
-      const aisVessels = nextVessels.filter(
-        (vessel) => vessel.meta?.source === "AISSTREAM",
-      );
-      setVessels(aisVessels);
+      const visibleVessels = demonstration
+        ? nextVessels
+        : nextVessels.filter((vessel) => vessel.meta?.source === "AISSTREAM");
+      setVessels(visibleVessels);
       setPorts(nextPorts);
-      setRoutes([]);
-      setIsDemonstrationData(false);
+      setRoutes(demonstration ? nextRoutes : []);
+      setIsDemonstrationData(demonstration);
       setFeed(nextFeed);
+      setFreshCount(demonstration ? 0 : (provider.readFreshCount?.() ?? 0));
+      setViewportApplied(Boolean(vp));
       setStatusLabel(
-        nextFeed.availability === "unavailable"
-          ? LIVE_VESSEL_UNAVAILABLE_MESSAGE
-          : provider.statusLabel,
+        demonstration
+          ? provider.statusLabel
+          : nextFeed.availability === "unavailable"
+            ? LIVE_VESSEL_UNAVAILABLE_MESSAGE
+            : provider.statusLabel,
       );
       setFeedReady(true);
       setError(null);
@@ -103,6 +120,8 @@ export function useMaritimeData(): MaritimeDataset {
       setRoutes([]);
       setIsDemonstrationData(false);
       setFeed(UNAVAILABLE_FEED);
+      setFreshCount(0);
+      setViewportApplied(false);
       setStatusLabel(LIVE_VESSEL_UNAVAILABLE_MESSAGE);
       setFeedReady(true);
       setError(null);
@@ -110,6 +129,17 @@ export function useMaritimeData(): MaritimeDataset {
     } finally {
       if (gen === loadGen.current && isInitial) setIsLoading(false);
     }
+  }, []);
+
+  const loadFreshVessels = useCallback(async () => {
+    const provider = await resolveProvider();
+    if (provider.isDemonstrationData) return [];
+    const next = await provider.getVessels();
+    setFreshCount(provider.readFreshCount?.() ?? next.length);
+    return next.filter(
+      (vessel) =>
+        vessel.meta?.source === "AISSTREAM" && vessel.meta.freshness === "live",
+    );
   }, []);
 
   const setMapViewport = useCallback(
@@ -170,6 +200,9 @@ export function useMaritimeData(): MaritimeDataset {
     feedReady,
     isLoading,
     error,
+    freshCount,
+    viewportApplied,
     setMapViewport,
+    loadFreshVessels,
   };
 }

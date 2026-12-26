@@ -5,12 +5,14 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 import type { Vessel } from "@/domain/models";
 import {
   createIdleSearchState,
+  isCompleteRouteSearch,
   type RouteSearchState,
 } from "@/domain/search/types";
 import {
@@ -20,11 +22,12 @@ import {
 } from "@/lib/search/scoreVessels";
 import { switchSearchDestination, switchSearchRoute } from "@/lib/search/activateSearch";
 import { countAisDestinationVessels } from "@/lib/search/aisDestinationMatch";
+import { matchNearbyVessels } from "@/lib/search/nearbySearch";
 
 interface RouteSearchContextValue {
   search: RouteSearchState;
   isSearching: boolean;
-  runQuery: (query: string, vessels: Vessel[]) => Promise<void>;
+  runQuery: (query: string, vessels: Vessel[]) => Promise<RouteSearchState | null>;
   clearSearch: () => void;
   /** Switch destination among ranked options without a new OpenAI call. */
   selectDestination: (portId: string, vessels: Vessel[]) => void;
@@ -41,59 +44,81 @@ interface RouteSearchContextValue {
 
 const RouteSearchContext = createContext<RouteSearchContextValue | null>(null);
 
+function stripRouteSearchParams() {
+  if (typeof window === "undefined") return;
+  const url = new URL(window.location.href);
+  url.searchParams.delete("q");
+  url.searchParams.delete("from");
+  url.searchParams.delete("to");
+  window.history.replaceState({}, "", url.pathname + url.search);
+}
+
 export function RouteSearchProvider({ children }: { children: ReactNode }) {
   const [search, setSearch] = useState<RouteSearchState>(createIdleSearchState);
   const [isSearching, setIsSearching] = useState(false);
+  const searchGenerationRef = useRef(0);
+  const abortRef = useRef<AbortController | null>(null);
 
   const clearSearch = useCallback(() => {
+    searchGenerationRef.current += 1;
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setIsSearching(false);
     setSearch(createIdleSearchState());
-    if (typeof window !== "undefined") {
-      const url = new URL(window.location.href);
-      url.searchParams.delete("q");
-      url.searchParams.delete("from");
-      url.searchParams.delete("to");
-      window.history.replaceState({}, "", url.pathname + url.search);
-    }
+    stripRouteSearchParams();
   }, []);
 
   const applyUrl = useCallback((state: RouteSearchState) => {
     if (typeof window === "undefined") return;
-    const url = new URL(window.location.href);
-    if (state.status === "active" && state.originalQuery) {
-      url.searchParams.set("q", state.originalQuery);
-      if (state.origin?.id) url.searchParams.set("from", state.origin.id);
-      if (state.destination?.id) url.searchParams.set("to", state.destination.id);
+    if (!isCompleteRouteSearch(state) || !state.originalQuery) {
+      stripRouteSearchParams();
+      return;
     }
+    const url = new URL(window.location.href);
+    url.searchParams.set("q", state.originalQuery);
+    if (state.origin?.id) url.searchParams.set("from", state.origin.id);
+    if (state.destination?.id) url.searchParams.set("to", state.destination.id);
     window.history.replaceState({}, "", url.pathname + url.search);
   }, []);
 
   const runQuery = useCallback(
     async (query: string, vessels: Vessel[]) => {
+      const generation = ++searchGenerationRef.current;
+      abortRef.current?.abort();
+      const controller = new AbortController();
+      abortRef.current = controller;
+
       setIsSearching(true);
-      setSearch((prev) => ({
-        ...prev,
+      setSearch({
+        ...createIdleSearchState(),
         status: "loading",
         originalQuery: query,
         updatedAt: new Date().toISOString(),
-      }));
+      });
       try {
         const res = await fetch("/api/maritime/search", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
           body: JSON.stringify({
             query,
-            // Send a compact snapshot for server-side scoring
             vessels: vessels.map(compactVessel),
           }),
         });
+        if (generation !== searchGenerationRef.current) return null;
         if (!res.ok) {
           throw new Error(`Search failed (${res.status})`);
         }
         const data = (await res.json()) as { search: RouteSearchState };
+        if (generation !== searchGenerationRef.current) return null;
         setSearch(data.search);
         applyUrl(data.search);
+        return data.search;
       } catch (err) {
-        setSearch({
+        if (generation !== searchGenerationRef.current) return null;
+        if (err instanceof DOMException && err.name === "AbortError") return null;
+        if (err instanceof Error && err.name === "AbortError") return null;
+        const failed: RouteSearchState = {
           ...createIdleSearchState(),
           id: `search-err-${Date.now()}`,
           status: "error",
@@ -102,10 +127,16 @@ export function RouteSearchProvider({ children }: { children: ReactNode }) {
             err instanceof Error ? err.message : "Search request failed",
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
-        });
+        };
+        setSearch(failed);
+        stripRouteSearchParams();
+        return failed;
       } finally {
-        setIsSearching(false);
+        if (generation === searchGenerationRef.current) {
+          setIsSearching(false);
+        }
       }
+      return null;
     },
     [applyUrl],
   );
@@ -141,6 +172,22 @@ export function RouteSearchProvider({ children }: { children: ReactNode }) {
 
   const refreshRelevance = useCallback((vessels: Vessel[]) => {
     setSearch((prev) => {
+      if (prev.status === "nearby" && prev.origin) {
+        const hits = matchNearbyVessels(vessels, prev.origin);
+        const relevantVesselIds = hits.map((h) => h.vesselId);
+        const sameIds =
+          prev.relevantVesselIds.length === relevantVesselIds.length &&
+          prev.relevantVesselIds.every((id, i) => id === relevantVesselIds[i]);
+        if (sameIds) return prev;
+        return {
+          ...prev,
+          relevantHits: hits,
+          relevantVesselIds,
+          vesselTypeCounts: countVesselTypes(vessels, relevantVesselIds),
+          updatedAt: new Date().toISOString(),
+        };
+      }
+
       if (prev.status !== "active" || !prev.corridor || !prev.origin || !prev.destination) {
         return prev;
       }
@@ -189,9 +236,6 @@ export function RouteSearchProvider({ children }: { children: ReactNode }) {
       };
     });
   }, []);
-
-  // URL hydration is owned by LandingExperience (runQuery when vessels load).
-  // Keep originalQuery empty until an explicit search runs.
 
   const relevantIdSet = useMemo(
     () => new Set(search.relevantVesselIds),
@@ -246,6 +290,8 @@ function compactVessel(v: Vessel): Vessel {
     heading: v.heading,
     speed: v.speed,
     status: v.status,
+    originPortId: v.originPortId,
+    destinationPortId: v.destinationPortId,
     destinationRaw: v.destinationRaw,
     meta: v.meta,
   };

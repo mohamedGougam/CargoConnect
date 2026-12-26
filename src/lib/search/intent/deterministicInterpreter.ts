@@ -32,10 +32,11 @@ export function parsedQueryToIntent(
   parsed: ParsedMaritimeQuery,
 ): MaritimeSearchIntent {
   const hasRoute = Boolean(parsed.originText && parsed.destinationText);
+  const nearby = Boolean(parsed.nearbyText);
   return {
     detectedLanguage: "en",
-    intent: hasRoute ? "ROUTE_SEARCH" : "UNKNOWN",
-    origin: placeFromText(parsed.originText),
+    intent: hasRoute ? "ROUTE_SEARCH" : nearby ? "VESSEL_SEARCH" : "UNKNOWN",
+    origin: placeFromText(parsed.nearbyText ?? parsed.originText),
     destination: placeFromText(parsed.destinationText),
     cargo: {
       description: parsed.cargo?.description ?? null,
@@ -47,11 +48,17 @@ export function parsedQueryToIntent(
     },
     vesselTypeHint: parsed.vesselType ?? null,
     dateHint: null,
-    interpretationConfidence: hasRoute ? "HIGH" : "LOW",
-    clarificationNeeded: !hasRoute,
+    interpretationConfidence: hasRoute || nearby ? "HIGH" : "LOW",
+    clarificationNeeded: !hasRoute && !nearby,
     clarificationReason: hasRoute
       ? null
-      : "Could not identify both origin and destination.",
+      : nearby
+        ? null
+        : parsed.originText && !parsed.destinationText
+          ? "Add a destination port."
+          : parsed.destinationText && !parsed.originText
+            ? "Add an origin port."
+            : "Could not identify both origin and destination.",
   };
 }
 

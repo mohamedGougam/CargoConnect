@@ -18,6 +18,12 @@ import {
   routesToGeoJSON,
   vesselsToGeoJSON,
 } from "@/lib/map/geo";
+import {
+  anyLiveMotionActive,
+  applyLiveMotion,
+  syncLiveMotionTracks,
+  type LiveMotionTrack,
+} from "@/lib/map/liveVesselMotion";
 import { INITIAL_MAP_VIEW, resolveMapStyleForTheme } from "@/lib/map/style";
 import { ensureMapLibreWorker } from "@/lib/map/setupWorker";
 import { registerVesselIcons } from "@/lib/map/vesselIcons";
@@ -83,6 +89,8 @@ interface MaritimeMapProps {
     north: number;
     zoom: number;
   }) => void;
+  /** Fires only for user pan/zoom/rotate, not programmatic camera fits. */
+  onUserCameraChange?: () => void;
   /** Visual-only overlay/basemap theme (beautification exploration). */
   visualTheme?: OverlayTheme;
   /** Visual-only map foundation (research / proof exploration). */
@@ -97,6 +105,14 @@ interface MaritimeMapProps {
     longitude: number;
     latitude: number;
     zoom?: number;
+    token: number;
+  } | null;
+  /** Fit the camera to fresh AIS positions outside the current view. */
+  fitVesselBounds?: {
+    west: number;
+    south: number;
+    east: number;
+    north: number;
     token: number;
   } | null;
 }
@@ -124,10 +140,12 @@ export const MaritimeMap = memo(function MaritimeMap({
   onPortClick,
   onMapClick,
   onViewportChange,
+  onUserCameraChange,
   visualTheme = THEME_PREMIUM_MARITIME,
   mapFoundationId = DEFAULT_MAP_FOUNDATION_ID,
   labelLanguage = null,
   focusPort = null,
+  fitVesselBounds = null,
 }: MaritimeMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
@@ -138,6 +156,7 @@ export const MaritimeMap = memo(function MaritimeMap({
   const foundationRef = useRef(mapFoundationId);
   foundationRef.current = mapFoundationId;
   const vesselMotionRef = useRef<Vessel[]>(vessels);
+  const liveTracksRef = useRef<Map<string, LiveMotionTrack>>(new Map());
   const routesRef = useRef(routes);
   const portsRef = useRef(ports);
   const relevantRef = useRef(new Set(relevantVesselIds));
@@ -166,6 +185,7 @@ export const MaritimeMap = memo(function MaritimeMap({
     onPortClick,
     onMapClick,
     onViewportChange,
+    onUserCameraChange,
   });
 
   useEffect(() => {
@@ -176,8 +196,17 @@ export const MaritimeMap = memo(function MaritimeMap({
       onPortClick,
       onMapClick,
       onViewportChange,
+      onUserCameraChange,
     };
-  }, [onVesselHover, onPortHover, onVesselClick, onPortClick, onMapClick, onViewportChange]);
+  }, [
+    onVesselHover,
+    onPortHover,
+    onVesselClick,
+    onPortClick,
+    onMapClick,
+    onViewportChange,
+    onUserCameraChange,
+  ]);
 
   useEffect(() => {
     vesselMotionRef.current = vessels;
@@ -285,9 +314,8 @@ export const MaritimeMap = memo(function MaritimeMap({
             highlightCandidateId: highlightCandidatePortIdRef.current,
           }),
         );
-        routesSource?.setData(
-          routesToGeoJSON(searchActiveRef.current ? [] : routesRef.current),
-        );
+        // Sample trails stay hidden; only a submitted two-port search draws a corridor.
+        routesSource?.setData(routesToGeoJSON([]));
         corridorSource?.setData(corridorToGeoJSON(corridorRef.current ?? undefined));
         vesselsSource?.setData(
           vesselsToGeoJSON(vesselMotionRef.current, {
@@ -343,10 +371,13 @@ export const MaritimeMap = memo(function MaritimeMap({
         }
       });
 
-      const beginInteraction = () => {
+      const beginInteraction = (event?: { originalEvent?: unknown }) => {
         interactingRef.current = true;
         handlersRef.current.onVesselHover(null, 0, 0);
         handlersRef.current.onPortHover(null, 0, 0);
+        if (event?.originalEvent) {
+          handlersRef.current.onUserCameraChange?.();
+        }
       };
 
       const reportViewport = (m: MapLibreMap) => {
@@ -425,8 +456,6 @@ export const MaritimeMap = memo(function MaritimeMap({
       });
       resizeObserver.observe(containerRef.current);
       window.addEventListener("resize", onWindowResize);
-
-      (window as unknown as { __ccMap?: MapLibreMap }).__ccMap = map;
     };
 
     void boot();
@@ -436,7 +465,6 @@ export const MaritimeMap = memo(function MaritimeMap({
       resizeObserver?.disconnect();
       window.removeEventListener("resize", onWindowResize);
       layersAttachedRef.current = false;
-      delete (window as unknown as { __ccMap?: MapLibreMap }).__ccMap;
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
@@ -460,8 +488,8 @@ export const MaritimeMap = memo(function MaritimeMap({
         highlightCandidateId: highlightCandidatePortId,
       }),
     );
-    // Hide demo routes while a search corridor is active
-    routesSource?.setData(routesToGeoJSON(searchActive ? [] : routes));
+    // Never draw sample vessel trails or route previews on the landing map.
+    routesSource?.setData(routesToGeoJSON([]));
     corridorSource?.setData(corridorToGeoJSON(corridor ?? undefined));
   }, [
     ports,
@@ -498,6 +526,18 @@ export const MaritimeMap = memo(function MaritimeMap({
       duration: 900,
     });
   }, [focusPort, mapReady]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !fitVesselBounds) return;
+    map.fitBounds(
+      [
+        [fitVesselBounds.west, fitVesselBounds.south],
+        [fitVesselBounds.east, fitVesselBounds.north],
+      ],
+      { padding: 80, duration: 1200, maxZoom: 6.5 },
+    );
+  }, [fitVesselBounds, mapReady]);
 
   // Basemap place labels: English by default; search language when detected
   useEffect(() => {
@@ -551,17 +591,51 @@ export const MaritimeMap = memo(function MaritimeMap({
     };
   }, [searchActive, mapReady, visualTheme]);
 
-  // Static vessel positions when demo route animation is off (live AIS).
+  // Live AIS: snap or animate only between confirmed reports. Cached polls stay still.
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !mapReady || demoMotionEnabled) return;
-    const source = map.getSource(VESSELS_SOURCE) as GeoJSONSource | undefined;
-    source?.setData(
-      vesselsToGeoJSON(vessels, {
-        relevantIds: new Set(relevantVesselIds),
-        searchActive,
-      }),
-    );
+
+    const paint = (now: number) => {
+      const source = map.getSource(VESSELS_SOURCE) as GeoJSONSource | undefined;
+      source?.setData(
+        vesselsToGeoJSON(applyLiveMotion(vesselMotionRef.current, liveTracksRef.current, now), {
+          relevantIds: relevantRef.current,
+          searchActive: searchActiveRef.current,
+        }),
+      );
+    };
+
+    syncLiveMotionTracks(liveTracksRef.current, vessels, performance.now());
+    paint(performance.now());
+
+    if (!anyLiveMotionActive(liveTracksRef.current, performance.now())) {
+      return;
+    }
+
+    let raf = 0;
+    const tick = (now: number) => {
+      if (
+        interactingRef.current ||
+        map.isMoving() ||
+        map.isZooming() ||
+        map.isRotating()
+      ) {
+        raf = requestAnimationFrame(tick);
+        return;
+      }
+      if (now - lastAnimAtRef.current >= VESSEL_ANIM_INTERVAL_MS) {
+        lastAnimAtRef.current = now;
+        paint(now);
+      }
+      if (anyLiveMotionActive(liveTracksRef.current, now)) {
+        raf = requestAnimationFrame(tick);
+      } else {
+        paint(now);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
   }, [vessels, mapReady, demoMotionEnabled, relevantVesselIds, searchActive]);
 
   // Throttled demo vessel motion along sample routes only; paused while user zooms/pans.

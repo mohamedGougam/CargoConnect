@@ -7,7 +7,12 @@ export const LIVE_VESSEL_UNAVAILABLE_MESSAGE =
 /** A connected feed with no new position message for this long is quiet. */
 export const AIS_QUIET_AFTER_MS = 2 * 60 * 1000;
 
-export type AisAvailability = "receiving" | "quiet" | "unavailable";
+export type AisAvailability =
+  | "receiving"
+  | "quiet"
+  | "disconnected"
+  | "connecting"
+  | "unavailable";
 
 export interface AisFeedStatus {
   source: "AISSTREAM" | "none";
@@ -39,10 +44,33 @@ export function classifyAisFeed(input: {
     };
   }
 
-  if (last && input.connectionState !== "disabled") {
+  if (connected) {
     return {
       source: "AISSTREAM",
       availability: "quiet",
+      lastUpdate: last,
+    };
+  }
+
+  if (
+    input.connectionState === "connecting" ||
+    input.connectionState === "idle"
+  ) {
+    return {
+      source: "AISSTREAM",
+      availability: "connecting",
+      lastUpdate: last,
+    };
+  }
+
+  if (
+    input.connectionState === "disconnected" ||
+    input.connectionState === "reconnecting" ||
+    input.connectionState === "error"
+  ) {
+    return {
+      source: last ? "AISSTREAM" : "none",
+      availability: "disconnected",
       lastUpdate: last,
     };
   }

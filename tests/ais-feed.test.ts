@@ -41,4 +41,16 @@ describe("AIS feed classification", () => {
     expect(feed.source).toBe("AISSTREAM");
     expect(feed.lastUpdate).toBe("2026-12-03T20:20:00.000Z");
   });
+
+  it("marks a dropped socket as disconnected and keeps the last report time", () => {
+    const feed = classifyAisFeed({
+      canConnect: true,
+      connectionState: "disconnected",
+      lastMessageAt: "2026-12-03T20:42:30.000Z",
+      now,
+    });
+    expect(feed.availability).toBe("disconnected");
+    expect(feed.source).toBe("AISSTREAM");
+    expect(feed.lastUpdate).toBe("2026-12-03T20:42:30.000Z");
+  });
 });

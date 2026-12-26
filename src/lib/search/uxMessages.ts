@@ -69,6 +69,62 @@ export function clarificationMessage(
   }
 }
 
+export function missingDestinationMessage(
+  originLabel: string,
+  language?: string,
+): string {
+  const origin = originLabel.trim() || "that origin";
+  const lang = (language ?? "en").toLowerCase().slice(0, 2);
+  switch (lang) {
+    case "nl":
+      return `Ik heb “${origin}” als herkomst. Noem ook een bestemming, bijvoorbeeld “${origin} naar Alexandrië”.`;
+    case "de":
+      return `Ich habe „${origin}“ als Abgang. Bitte nennen Sie auch ein Ziel, zum Beispiel „${origin} nach Alexandria“.`;
+    case "fr":
+      return `J’ai compris « ${origin} » comme origine. Indiquez aussi une destination, par exemple « ${origin} vers Alexandrie ».`;
+    case "es":
+      return `Entendí “${origin}” como origen. Indique también un destino, por ejemplo “${origin} a Alejandría”.`;
+    default:
+      return `I have ${origin} as the origin. Add a destination, for example “${origin} to Alexandria”.`;
+  }
+}
+
+export function missingOriginMessage(
+  destinationLabel: string,
+  language?: string,
+): string {
+  const destination = destinationLabel.trim() || "that destination";
+  const lang = (language ?? "en").toLowerCase().slice(0, 2);
+  switch (lang) {
+    case "nl":
+      return `Ik heb “${destination}” als bestemming. Noem ook een herkomst, bijvoorbeeld “Rotterdam naar ${destination}”.`;
+    case "de":
+      return `Ich habe „${destination}“ als Ziel. Bitte nennen Sie auch einen Abgang, zum Beispiel „Rotterdam nach ${destination}“.`;
+    case "fr":
+      return `J’ai compris « ${destination} » comme destination. Indiquez aussi une origine, par exemple « Rotterdam vers ${destination} ».`;
+    case "es":
+      return `Entendí “${destination}” como destino. Indique también un origen, por ejemplo “Rotterdam a ${destination}”.`;
+    default:
+      return `I have ${destination} as the destination. Add an origin, for example “Rotterdam to ${destination}”.`;
+  }
+}
+
+export function distinctPortsMessage(language?: string): string {
+  const lang = (language ?? "en").toLowerCase().slice(0, 2);
+  switch (lang) {
+    case "nl":
+      return "Kies twee verschillende havens voor herkomst en bestemming.";
+    case "de":
+      return "Bitte wählen Sie zwei unterschiedliche Häfen für Abgang und Ziel.";
+    case "fr":
+      return "Choisissez deux ports distincts pour l’origine et la destination.";
+    case "es":
+      return "Elija dos puertos distintos para origen y destino.";
+    default:
+      return "Choose two different ports for origin and destination.";
+  }
+}
+
 export function catalogueNoMatchMessage(
   placeLabel: string,
   language?: string,

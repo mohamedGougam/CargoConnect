@@ -5,6 +5,7 @@ import {
   type LngLatBounds,
 } from "../geo/bbox";
 import { regionOverlapping } from "../geo/regions";
+import { isClearlyInland } from "@/lib/geo/navigableWater";
 import { shouldIncludeInSnapshot } from "../normalize/freshness";
 import { getVesselStateStore, type VesselStateStore } from "../store/VesselStateStore";
 import { AISStreamClient } from "./AISStreamClient";
@@ -26,6 +27,14 @@ export interface AisIngestDiagnostics {
   positionMessages: number;
   staticMessages: number;
   ignoredMessages: number;
+  ignoreReasons: Record<string, number>;
+  rejectedSamples: Array<{
+    mmsi?: string;
+    latitude?: number;
+    longitude?: number;
+    rule: string;
+    receivedAt: string;
+  }>;
   lastMessageAt: string | null;
   lastError: string | null;
   startedAt: string | null;
@@ -44,10 +53,19 @@ interface IngestRuntime {
   positionMessages: number;
   staticMessages: number;
   ignoredMessages: number;
+  ignoreReasons: Record<string, number>;
+  rejectedSamples: Array<{
+    mmsi?: string;
+    latitude?: number;
+    longitude?: number;
+    rule: string;
+    receivedAt: string;
+  }>;
   lastMessageAt: string | null;
   lastError: string | null;
   startedAt: string | null;
   ensurePromise: Promise<void> | null;
+  paused: boolean;
 }
 
 const globalForIngest = globalThis as unknown as {
@@ -63,13 +81,36 @@ function getRuntime(): IngestRuntime {
       positionMessages: 0,
       staticMessages: 0,
       ignoredMessages: 0,
+      ignoreReasons: {},
+      rejectedSamples: [],
       lastMessageAt: null,
       lastError: null,
       startedAt: null,
       ensurePromise: null,
+      paused: false,
     };
   }
-  return globalForIngest.__ccAisIngest;
+  const runtime = globalForIngest.__ccAisIngest;
+  runtime.ignoreReasons ??= {};
+  runtime.rejectedSamples ??= [];
+  return runtime;
+}
+
+function noteIgnored(
+  runtime: IngestRuntime,
+  rule: string,
+  receivedAt: string,
+  sample?: { mmsi?: string; latitude?: number; longitude?: number },
+): void {
+  runtime.ignoredMessages += 1;
+  runtime.ignoreReasons[rule] = (runtime.ignoreReasons[rule] ?? 0) + 1;
+  if (runtime.rejectedSamples.length < 12) {
+    runtime.rejectedSamples.push({
+      ...sample,
+      rule,
+      receivedAt,
+    });
+  }
 }
 
 /**
@@ -78,10 +119,12 @@ function getRuntime(): IngestRuntime {
  */
 export async function ensureAisIngestStarted(): Promise<void> {
   const runtime = getRuntime();
+  if (runtime.paused) return;
   if (runtime.ensurePromise) return runtime.ensurePromise;
 
   runtime.ensurePromise = Promise.resolve().then(() => {
     const config = getMaritimeServerConfig();
+    if (runtime.paused) return;
     if (!config.canConnectAis) {
       runtime.connectionState = "disabled";
       console.info(
@@ -118,6 +161,27 @@ export async function ensureAisIngestStarted(): Promise<void> {
   return runtime.ensurePromise;
 }
 
+export function isAisIngestPaused(): boolean {
+  return getRuntime().paused;
+}
+
+/** Drop the live socket and keep cached positions as last known. */
+export function pauseAisIngest(): void {
+  const runtime = getRuntime();
+  runtime.paused = true;
+  runtime.client?.stop();
+  runtime.client = null;
+  runtime.connectionState = "disconnected";
+  runtime.ensurePromise = null;
+}
+
+export async function resumeAisIngest(): Promise<void> {
+  const runtime = getRuntime();
+  runtime.paused = false;
+  runtime.ensurePromise = null;
+  await ensureAisIngestStarted();
+}
+
 /**
  * Register a map viewport so AIS subscription follows exploration.
  * Safe to call frequently — manager debounces.
@@ -143,14 +207,40 @@ function handleIncomingMessage(
 
   const parsed = parseAisStreamMessage(data, receivedAt);
   if (parsed.kind === "ignore") {
-    runtime.ignoredMessages += 1;
+    noteIgnored(runtime, `parse:${parsed.reason}`, receivedAt);
     return;
   }
 
   if (parsed.kind === "position") {
-    const next = applyPositionUpdate(store.get(parsed.update.mmsi), parsed.update);
+    const existing = store.get(parsed.update.mmsi);
+    const next = applyPositionUpdate(existing, parsed.update);
     if (!next) {
-      runtime.ignoredMessages += 1;
+      const inland = isClearlyInland(
+        parsed.update.latitude,
+        parsed.update.longitude,
+      );
+      noteIgnored(
+        runtime,
+        inland ? "land:inland-no-prior" : "position:unusable",
+        receivedAt,
+        {
+          mmsi: parsed.update.mmsi,
+          latitude: parsed.update.latitude,
+          longitude: parsed.update.longitude,
+        },
+      );
+      return;
+    }
+    if (
+      existing &&
+      next === existing &&
+      isClearlyInland(parsed.update.latitude, parsed.update.longitude)
+    ) {
+      noteIgnored(runtime, "land:inland-keep-last", receivedAt, {
+        mmsi: parsed.update.mmsi,
+        latitude: parsed.update.latitude,
+        longitude: parsed.update.longitude,
+      });
       return;
     }
     store.upsert(next);
@@ -183,7 +273,7 @@ export function getAisIngestDiagnostics(): AisIngestDiagnostics {
     .filter((v, i, a) => a.indexOf(v) === i);
 
   return {
-    connectionState: runtime.connectionState,
+    connectionState: runtime.paused ? "disconnected" : runtime.connectionState,
     enabled: config.canConnectAis,
     vesselsInCache: list.length,
     vesselsWithPosition: withPosition.length,
@@ -193,6 +283,8 @@ export function getAisIngestDiagnostics(): AisIngestDiagnostics {
     positionMessages: runtime.positionMessages,
     staticMessages: runtime.staticMessages,
     ignoredMessages: runtime.ignoredMessages,
+    ignoreReasons: { ...runtime.ignoreReasons },
+    rejectedSamples: [...runtime.rejectedSamples],
     lastMessageAt: runtime.lastMessageAt,
     lastError: runtime.lastError,
     startedAt: runtime.startedAt,
@@ -252,6 +344,7 @@ export function getVesselSnapshot(query: VesselSnapshotQuery = {}): Vessel[] {
     }
     const ui = vesselStateToUiVessel(state, now);
     if (!ui) continue;
+    if (isClearlyInland(ui.position.latitude, ui.position.longitude)) continue;
 
     if (query.freshness && query.freshness !== "all") {
       if (ui.meta?.freshness !== query.freshness) continue;

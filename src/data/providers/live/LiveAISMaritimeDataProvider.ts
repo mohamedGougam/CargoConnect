@@ -12,6 +12,7 @@ interface VesselsApiResponse {
   availability?: AisFeedStatus["availability"];
   lastUpdate?: string | null;
   message?: string | null;
+  freshCount?: number;
 }
 
 interface PortsApiResponse {
@@ -33,6 +34,11 @@ export class LiveAISMaritimeDataProvider implements MaritimeDataProvider {
   readonly isDemonstrationData = false;
   readonly statusLabel = LIVE_PROTOTYPE_STATUS_LABEL;
   private feed: AisFeedStatus = UNAVAILABLE_FEED;
+  private freshCount = 0;
+
+  readFreshCount(): number {
+    return this.freshCount;
+  }
 
   constructor(private readonly baseUrl = "") {}
 
@@ -47,6 +53,7 @@ export class LiveAISMaritimeDataProvider implements MaritimeDataProvider {
     });
     if (!res.ok) {
       this.feed = UNAVAILABLE_FEED;
+      this.freshCount = 0;
       throw new Error(LIVE_VESSEL_UNAVAILABLE_MESSAGE);
     }
     const data = (await res.json()) as VesselsApiResponse;
@@ -55,7 +62,7 @@ export class LiveAISMaritimeDataProvider implements MaritimeDataProvider {
       availability: data.availability ?? "unavailable",
       lastUpdate: data.lastUpdate ?? null,
     };
-    if (this.feed.source !== "AISSTREAM") return [];
+    this.freshCount = Number.isFinite(data.freshCount) ? Number(data.freshCount) : 0;
     return (data.vessels ?? []).filter(
       (vessel) => vessel.meta?.source === "AISSTREAM",
     );
