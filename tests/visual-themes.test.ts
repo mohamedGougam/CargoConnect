@@ -25,9 +25,9 @@ describe("visual themes (style-only)", () => {
     expect(day.raster.baseSaturation).toBeGreaterThan(0);
   });
 
-  it("defaults to premium maritime", () => {
+  it("defaults to day view", () => {
     expect(resolveVisualTheme(null).id).toBe(DEFAULT_VISUAL_THEME_ID);
-    expect(resolveVisualTheme("unknown").id).toBe("premium-maritime");
+    expect(resolveVisualTheme("unknown").id).toBe("day-view");
   });
 
   it("keeps free Esri tile sources when applying theme raster tunes", () => {

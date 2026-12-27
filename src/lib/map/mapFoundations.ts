@@ -264,7 +264,7 @@ export async function resolveMapFoundationStyle(
       return buildOpenFreeMapEnglishLabeledStyle(OPENFREEMAP_STYLE_FIORD);
     case "openfreemap-premium-proof":
       if (wantsDaySea) {
-        // Liberty land with muted day maritime water and stone land.
+        // Liberty land with light maritime water and warm off-white land.
         return buildOpenFreeMapDayViewStyle(OPENFREEMAP_STYLE_LIBERTY);
       }
       return buildOpenFreeMapPremiumProofStyle();
@@ -298,7 +298,7 @@ export async function buildOpenFreeMapDayViewStyle(
 }
 
 /**
- * Muted maritime day: blue-gray water, warm stone land, quiet boundaries.
+ * Clean maritime day: light blue water, warm off-white land, quiet boundaries.
  * Overlay layers remain CargoConnect-owned.
  */
 export function applyDayViewMaritimeOverrides(
@@ -306,10 +306,10 @@ export function applyDayViewMaritimeOverrides(
 ): StyleSpecification {
   const next = structuredClone(style);
   next.name = "CargoConnect Day View (OFM)";
-  const ocean = "#8ea0ab";
-  const land = "#e6e0d4";
-  const stone = "#ddd4c6";
-  const label = "#3e4c59";
+  const ocean = "#7eb6d4";
+  const land = "#f6f1e8";
+  const stone = "#efe6d8";
+  const label = "#334155";
 
   for (const layer of next.layers ?? []) {
     const id = layer.id;
@@ -317,7 +317,7 @@ export function applyDayViewMaritimeOverrides(
     layer.paint = paint as typeof layer.paint;
 
     if (layer.type === "background") {
-      paint["background-color"] = "#e4ddd0";
+      paint["background-color"] = "#f4efe6";
       continue;
     }
 
@@ -333,10 +333,10 @@ export function applyDayViewMaritimeOverrides(
       id.startsWith("waterway")
     ) {
       if (id.includes("name") || layer.type === "symbol") {
-        paint["text-color"] = label;
-        paint["text-halo-color"] = "rgba(232, 236, 238, 0.85)";
-        paint["text-halo-width"] = 1.1;
-        paint["text-opacity"] = 0.72;
+        paint["text-color"] = "#3d5a6c";
+        paint["text-halo-color"] = "rgba(232, 244, 250, 0.9)";
+        paint["text-halo-width"] = 1.15;
+        paint["text-opacity"] = 0.78;
         continue;
       }
       if (layer.type === "fill") {
@@ -344,8 +344,8 @@ export function applyDayViewMaritimeOverrides(
         paint["fill-opacity"] = 1;
       }
       if (layer.type === "line") {
-        paint["line-color"] = "#7d929e";
-        paint["line-opacity"] = 0.55;
+        paint["line-color"] = "#6aa6c4";
+        paint["line-opacity"] = 0.5;
       }
       continue;
     }
@@ -377,16 +377,16 @@ export function applyDayViewMaritimeOverrides(
     if (id === "building" || id.startsWith("building")) {
       if (layer.type === "fill") {
         paint["fill-opacity"] = 0.28;
-        paint["fill-color"] = "#d4cdc2";
-        paint["fill-outline-color"] = "#c9c1b6";
+        paint["fill-color"] = "#e7dfd2";
+        paint["fill-outline-color"] = "#d9d0c3";
       }
       continue;
     }
 
     if (id.startsWith("boundary") || id.includes("boundary")) {
       if (layer.type === "line") {
-        paint["line-color"] = "rgba(120, 113, 108, 0.28)";
-        paint["line-opacity"] = 0.4;
+        paint["line-color"] = "rgba(100, 116, 139, 0.32)";
+        paint["line-opacity"] = 0.45;
         paint["line-width"] = 0.6;
       }
       continue;
@@ -401,7 +401,7 @@ export function applyDayViewMaritimeOverrides(
     ) {
       if (layer.type === "line") {
         paint["line-opacity"] = 0.12;
-        paint["line-color"] = "#b7aea4";
+        paint["line-color"] = "#d2c8ba";
       }
       if (layer.type === "symbol") {
         paint["icon-opacity"] = 0.08;
@@ -415,8 +415,8 @@ export function applyDayViewMaritimeOverrides(
 
     if (id.includes("hillshade") || layer.type === "hillshade") {
       paint["hillshade-exaggeration"] = 0.08;
-      paint["hillshade-shadow-color"] = "#c4bdb2";
-      paint["hillshade-highlight-color"] = "#f4f1ea";
+      paint["hillshade-shadow-color"] = "#d5cdc0";
+      paint["hillshade-highlight-color"] = "#fbf7f1";
       continue;
     }
 
@@ -429,10 +429,10 @@ export function applyDayViewMaritimeOverrides(
           id.includes("town") ||
           id.includes("neighbourhood") ||
           id.includes("hamlet");
-        paint["text-opacity"] = quiet ? 0.28 : 0.62;
+        paint["text-opacity"] = quiet ? 0.34 : 0.78;
         paint["text-color"] = label;
-        paint["text-halo-color"] = "rgba(244, 241, 235, 0.88)";
-        paint["text-halo-width"] = 1.1;
+        paint["text-halo-color"] = "rgba(255, 252, 247, 0.92)";
+        paint["text-halo-width"] = 1.2;
         paint["icon-opacity"] = quiet ? 0.15 : 0.35;
         if (quiet && layer.minzoom == null) {
           layer.minzoom = 8;

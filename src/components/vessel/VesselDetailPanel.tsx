@@ -79,7 +79,10 @@ export function VesselDetailPanel({
                 : "Visible while search is active"
             }
           />
-          <p className="mt-1 text-[10px] leading-relaxed text-slate-400/85">
+          <p
+            className="mt-1 text-[10px] leading-relaxed"
+            style={{ color: "var(--cc-muted, #94a3b8)" }}
+          >
             Corridor relevance only — commercial availability not confirmed.
           </p>
         </DetailSection>
@@ -216,7 +219,11 @@ export function VesselDetailPanel({
 
       {projectCargoHref ? (
         <DetailSection title="Project cargo">
-          <a href={projectCargoHref} className="text-[12px] text-teal-200 underline-offset-2 hover:underline">
+          <a
+            href={projectCargoHref}
+            className="text-[12px] underline-offset-2 hover:underline"
+            style={{ color: "var(--cc-section-label, #5eead4)" }}
+          >
             Use this vessel in a project-cargo request
           </a>
         </DetailSection>

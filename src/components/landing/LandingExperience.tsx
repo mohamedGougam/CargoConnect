@@ -49,8 +49,8 @@ const MaritimeMap = dynamic(
       <div
         className="absolute inset-0 z-0 flex items-center justify-center text-sm"
         style={{
-          background: "var(--cc-page, #0b1520)",
-          color: "var(--cc-muted, #94a3b8)",
+          background: "var(--background, #7eb6d4)",
+          color: "var(--cc-muted, #475569)",
         }}
       >
         Loading maritime map…
@@ -378,7 +378,7 @@ function LandingExperienceInner() {
   return (
     <div
       className="relative h-dvh w-full overflow-hidden"
-      style={{ background: theme.css.background }}
+      style={{ background: "var(--background, #7eb6d4)" }}
     >
       {!isLoading && !error ? (
         <MaritimeMap
@@ -397,6 +397,7 @@ function LandingExperienceInner() {
             searchActive || nearbyActive ? search.relevantVesselIds : []
           }
           searchActive={searchActive}
+          selectedVesselId={selectedVessel?.id ?? null}
           visualTheme={theme}
           mapFoundationId={DEFAULT_MAP_FOUNDATION_ID}
           labelLanguage={
@@ -415,7 +416,13 @@ function LandingExperienceInner() {
       ) : null}
 
       {isLoading ? (
-        <div className="absolute inset-0 z-10 flex items-center justify-center text-sm text-slate-400">
+        <div
+          className="absolute inset-0 z-10 flex items-center justify-center text-sm"
+          style={{
+            background: "var(--background, #7eb6d4)",
+            color: "var(--cc-muted, #475569)",
+          }}
+        >
           Preparing maritime view…
         </div>
       ) : null}

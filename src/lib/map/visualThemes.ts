@@ -380,30 +380,30 @@ export const THEME_MODERN_NAVIGATION: OverlayTheme = {
 };
 
 /**
- * Day View — muted maritime daylight.
- * Stone land, blue-gray sea, CargoConnect teal for an estimated corridor.
+ * Day View — clean maritime daylight.
+ * Light blue sea, warm off-white land, CargoConnect teal for an estimated corridor.
  */
 export const THEME_DAY_VIEW: OverlayTheme = {
   id: "day-view",
   label: "Day View",
   basemapAlias: "ocean",
   raster: {
-    baseSaturation: 0.05,
-    baseContrast: 0.02,
-    baseBrightnessMin: 0.2,
-    baseBrightnessMax: 0.96,
-    labelsOpacity: 0.58,
+    baseSaturation: 0.08,
+    baseContrast: 0.04,
+    baseBrightnessMin: 0.22,
+    baseBrightnessMax: 0.98,
+    labelsOpacity: 0.72,
   },
   css: {
-    background: "#e6e1d6",
-    foreground: "#1c2a3a",
+    background: "#7eb6d4",
+    foreground: "#152033",
     teal: "#0f766e",
-    ocean: "#7f93a3",
-    glass: "rgba(247, 244, 239, 0.92)",
-    chromeBorder: "rgba(70, 78, 86, 0.16)",
-    chromeShadow: "0 8px 22px rgba(60, 52, 42, 0.08)",
-    vignette: "rgba(90, 80, 70, 0.07)",
-    seaWavesOpacity: "0.14",
+    ocean: "#5b9bb8",
+    glass: "rgba(255, 255, 255, 0.94)",
+    chromeBorder: "rgba(51, 65, 85, 0.16)",
+    chromeShadow: "0 8px 22px rgba(21, 32, 51, 0.08)",
+    vignette: "rgba(70, 100, 120, 0.06)",
+    seaWavesOpacity: "0.1",
   },
   corridor: {
     glowColor: "#0f766e",
@@ -439,33 +439,33 @@ export const THEME_DAY_VIEW: OverlayTheme = {
     destStroke: "#2c3b4d",
     candidateHoverStroke: "#0f766e",
     candidateStroke: "#6b6258",
-    labelColor: "#3e4c59",
-    labelHalo: "rgba(244, 241, 235, 0.92)",
+    labelColor: "#334155",
+    labelHalo: "rgba(255, 252, 247, 0.94)",
     labelMinZoom: 3.6,
   },
   clusters: {
-    fill: "#3d5c62",
-    stroke: "#e7e2d6",
-    opacity: 0.78,
-    strokeWidth: 1.1,
+    fill: "#0f766e",
+    stroke: "#f8fafc",
+    opacity: 0.82,
+    strokeWidth: 1.2,
     radii: [12, 15, 19],
-    textColor: "#f7f4ef",
+    textColor: "#f8fafc",
     textSize: 10.5,
   },
   vessels: {
-    haloColor: "#3d5c62",
+    haloColor: "#0f766e",
     relevantHaloColor: "#b45309",
     relevantHaloOpacity: 0.28,
     dotRelevant: "#b45309",
     dotMuted: "#8a8178",
     dotDefault: "#115e59",
-    strokeRelevant: "#f7f4ef",
-    strokeDefault: "#f4f1ea",
-    labelColor: "#2c3b4d",
-    labelHalo: "rgba(244,241,235,0.92)",
+    strokeRelevant: "#fffdf8",
+    strokeDefault: "#f8fafc",
+    labelColor: "#1e293b",
+    labelHalo: "rgba(255,255,255,0.94)",
     labelMinZoom: 5.6,
     iconScale: 0.9,
-    glowRgba: "rgba(15, 118, 110, 0.12)",
+    glowRgba: "rgba(15, 118, 110, 0.16)",
     outlineWidth: 1.6,
   },
 };
@@ -477,8 +477,8 @@ export const VISUAL_THEMES: Record<VisualThemeId, OverlayTheme> = {
   "day-view": THEME_DAY_VIEW,
 };
 
-/** Production default until a theme is chosen permanently. */
-export const DEFAULT_VISUAL_THEME_ID: VisualThemeId = "premium-maritime";
+/** First-load default when the user has no saved appearance. */
+export const DEFAULT_VISUAL_THEME_ID: VisualThemeId = "day-view";
 
 export function resolveVisualTheme(id?: string | null): OverlayTheme {
   if (id && id in VISUAL_THEMES) {

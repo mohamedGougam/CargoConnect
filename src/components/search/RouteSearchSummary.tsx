@@ -108,12 +108,12 @@ export function RouteSearchSummary({
       >
         <div className="cc-float-panel flex max-w-lg items-start gap-2.5 rounded-lg px-3 py-2.5 text-[11px] backdrop-blur-[6px]">
           <div className="min-w-0 flex-1">
-            <p className="font-medium text-amber-100/95">{title}</p>
-            <p className="mt-0.5 text-amber-100/70">
+            <p className="cc-route-error-title font-medium text-amber-100/95">{title}</p>
+            <p className="cc-route-error-body mt-0.5 text-amber-100/70">
               {search.uxMessage ?? search.errorMessage}
             </p>
             {search.parsed?.interpretationSummary ? (
-              <p className="mt-1 text-[10px] text-amber-100/50">
+              <p className="cc-route-error-meta mt-1 text-[10px] text-amber-100/50">
                 {understoodAsPrefix(search.parsed.detectedLanguage)}{" "}
                 {search.parsed.interpretationSummary}
               </p>
@@ -164,15 +164,15 @@ export function RouteSearchSummary({
             className="flex min-w-0 flex-1 items-center gap-2 text-left transition"
           >
             <p className="min-w-0 flex-1 truncate text-[11px] font-medium tracking-tight">
-              <span className="text-emerald-200/95">{search.origin.name}</span>
-              <span className="mx-1 text-teal-300/65">→</span>
-              <span className="text-sky-200/95">{search.destination.name}</span>
+              <span style={{ color: "var(--cc-title, #e8eef5)" }}>{search.origin.name}</span>
+              <span className="mx-1" style={{ color: "var(--cc-section-label, #5eead4)" }}>→</span>
+              <span style={{ color: "var(--cc-title, #e8eef5)" }}>{search.destination.name}</span>
               {distanceNm != null ? (
-                <span className="ml-1.5 font-normal text-slate-400">
+                <span className="ml-1.5 font-normal" style={{ color: "var(--cc-muted, #94a3b8)" }}>
                   · {Math.round(distanceNm).toLocaleString("en-US")} nm
                 </span>
               ) : (
-                <span className="ml-1.5 font-normal text-slate-400">
+                <span className="ml-1.5 font-normal" style={{ color: "var(--cc-muted, #94a3b8)" }}>
                   · {count} vessel{count === 1 ? "" : "s"}
                 </span>
               )}
@@ -202,7 +202,10 @@ export function RouteSearchSummary({
               />
             </div>
             {showNearestBadge ? (
-              <p className="mt-0.5 truncate text-[9px] text-slate-500">
+              <p
+                className="mt-0.5 truncate text-[9px]"
+                style={{ color: "var(--cc-muted-soft, #64748b)" }}
+              >
                 Nearest by estimated maritime distance
               </p>
             ) : null}
@@ -233,7 +236,10 @@ export function RouteSearchSummary({
         ) : null}
 
         {/* Optional metadata */}
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] text-slate-400/90">
+        <div
+          className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px]"
+          style={{ color: "var(--cc-muted, #94a3b8)" }}
+        >
           <span>
             {count === 0
               ? "No live vessels found along this route."
@@ -241,15 +247,15 @@ export function RouteSearchSummary({
           </span>
           {cargoLine ? (
             <>
-              <span className="text-white/15" aria-hidden>
+              <span className="opacity-40" aria-hidden>
                 ·
               </span>
-              <span className="truncate text-slate-400/80">{cargoLine}</span>
+              <span className="truncate">{cargoLine}</span>
             </>
           ) : null}
           {typeLabels.length > 0 ? (
             <>
-              <span className="hidden text-white/15 sm:inline" aria-hidden>
+              <span className="hidden opacity-40 sm:inline" aria-hidden>
                 ·
               </span>
               <span className="hidden truncate sm:inline">

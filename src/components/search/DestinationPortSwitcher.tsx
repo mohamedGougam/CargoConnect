@@ -280,7 +280,12 @@ function PortOptionPicker({
           id={listId}
           role="listbox"
           aria-label={`${label} ports in ${region}`}
-          className="absolute inset-x-0 top-[calc(100%+4px)] z-40 max-h-52 overflow-auto rounded-lg border border-white/12 bg-[rgba(8,14,24,0.97)] py-1 shadow-[0_12px_28px_rgba(0,0,0,0.4)] backdrop-blur-[6px]"
+          className="absolute inset-x-0 top-[calc(100%+4px)] z-40 max-h-52 overflow-auto rounded-lg border py-1 backdrop-blur-[6px]"
+          style={{
+            borderColor: "var(--cc-chrome-border, rgba(255,255,255,0.12))",
+            background: "var(--cc-panel, rgba(8,14,24,0.97))",
+            boxShadow: "var(--cc-chrome-shadow, 0 12px 28px rgba(0,0,0,0.4))",
+          }}
         >
           <li className="truncate px-2.5 pb-1 pt-0.5 text-[8px] uppercase tracking-[0.08em] text-slate-500">
             {label} · {region}
@@ -307,7 +312,10 @@ function PortOptionPicker({
                   onMouseLeave={() => onHoverCandidate?.(null)}
                   onClick={() => selectOption(option)}
                 >
-                  <span className="mt-0.5 w-2.5 shrink-0 text-[10px] text-teal-300/90">
+                  <span
+                    className="mt-0.5 w-2.5 shrink-0 text-[10px]"
+                    style={{ color: "var(--cc-section-label, #5eead4)" }}
+                  >
                     {isSelected ? "✓" : ""}
                   </span>
                   <span className="min-w-0 flex-1 overflow-hidden">
@@ -337,7 +345,10 @@ function PortNameLines({
   const localized = pickLocalizedAlias(port, language);
   return (
     <>
-      <span className="block truncate text-[11px] font-medium leading-tight text-white/95">
+      <span
+        className="block truncate text-[11px] font-medium leading-tight"
+        style={{ color: "var(--cc-title, #f8fafc)" }}
+      >
         {port.name}
       </span>
       {localized ? (

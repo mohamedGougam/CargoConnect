@@ -48,11 +48,11 @@ export function DetailDrawer({
       aria-hidden={!open}
     >
       <div
-        className={`pointer-events-auto flex h-full w-[min(420px,90vw)] max-w-[460px] flex-col overflow-hidden border-l backdrop-blur-md transition-transform duration-[220ms] ease-out sm:w-[min(440px,92vw)] ${
+        className={`cc-detail-drawer pointer-events-auto flex h-full w-[min(420px,90vw)] max-w-[460px] flex-col overflow-hidden border-l backdrop-blur-md transition-transform duration-[220ms] ease-out sm:w-[min(440px,92vw)] ${
           open ? "translate-x-0" : "translate-x-full"
         }`}
         style={{
-          background: "color-mix(in srgb, var(--cc-page, #071018) 94%, transparent)",
+          background: "color-mix(in srgb, var(--cc-panel, #ffffff) 96%, transparent)",
           borderColor: "var(--cc-panel-border, rgba(255,255,255,0.1))",
           color: "var(--cc-title, #e8eef5)",
           boxShadow: "-18px 0 40px rgba(28, 24, 20, 0.12)",
@@ -141,9 +141,9 @@ interface DetailSectionProps {
 
 export function DetailSection({ title, children, accent = "teal" }: DetailSectionProps) {
   return (
-    <section className="mb-7 last:mb-2">
+    <section className="mb-5 last:mb-2">
       <h3
-        className="mb-3 text-[11px] font-semibold tracking-[0.16em] uppercase"
+        className="mb-2 text-[11px] font-semibold tracking-[0.16em] uppercase"
         style={{
           color:
             accent === "sky"
@@ -170,7 +170,7 @@ export function DetailField({ label, value, fallback }: DetailFieldProps) {
   if (empty && fallback === undefined) return null;
 
   return (
-    <div className="grid grid-cols-[minmax(0,38%)_minmax(0,62%)] items-start gap-x-4 gap-y-1 rounded-lg px-2.5 py-2.5 hover:bg-[color:color-mix(in_srgb,var(--cc-title)_6%,transparent)]">
+    <div className="grid grid-cols-[minmax(0,38%)_minmax(0,62%)] items-start gap-x-4 gap-y-1 rounded-lg px-2.5 py-2 hover:bg-[color:color-mix(in_srgb,var(--cc-title)_6%,transparent)]">
       <dt
         className="pt-0.5 text-[12px] leading-snug"
         style={{ color: "var(--cc-muted, #94a3b8)" }}

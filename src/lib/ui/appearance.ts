@@ -1,6 +1,6 @@
 /**
  * Product UI appearance (Night / Day).
- * Day tokens follow the muted maritime Day View: stone surfaces, navy text, teal accent.
+ * Day tokens follow the polished maritime Day View: light sea, navy text, teal accent.
  */
 
 import {
@@ -21,6 +21,10 @@ export const UI_APPEARANCE_LABELS: Record<UiAppearanceId, string> = {
 
 export const UI_APPEARANCE_STORAGE_KEY = "cc_ui_appearance";
 export const UI_APPEARANCE_EVENT = "cc-ui-appearance";
+export const DEFAULT_UI_APPEARANCE: UiAppearanceId = "day";
+
+/** Inline boot script: apply saved Night before first paint; otherwise keep Day. */
+export const APPEARANCE_BOOTSTRAP_SCRIPT = `(function(){try{var a=localStorage.getItem("${UI_APPEARANCE_STORAGE_KEY}");if(a!=="day"&&a!=="night"){var m=sessionStorage.getItem("${VISUAL_THEME_STORAGE_KEY}");a=(!m||m==="day-view")?"day":"night";}document.documentElement.setAttribute("data-cc-ui",a);}catch(e){document.documentElement.setAttribute("data-cc-ui","day");}})();`;
 
 /** Map visual theme that pairs with each appearance. */
 export function mapThemeForAppearance(appearance: UiAppearanceId): VisualThemeId {
@@ -45,16 +49,16 @@ export function applyUiAppearance(
   root.dataset.ccUi = appearance;
 
   if (appearance === "day") {
-    root.style.setProperty("--cc-page", "#f3f0ea");
-    root.style.setProperty("--cc-page-fg", "#1c2a3a");
-    root.style.setProperty("--cc-muted", "#5c6b7a");
-    root.style.setProperty("--cc-muted-soft", "#7b8794");
-    root.style.setProperty("--cc-header-bg", "rgba(243, 240, 234, 0.94)");
-    root.style.setProperty("--cc-panel", "rgba(247, 244, 239, 0.92)");
-    root.style.setProperty("--cc-panel-border", "rgba(70, 78, 86, 0.12)");
-    root.style.setProperty("--cc-input-bg", "rgba(250, 248, 244, 0.96)");
-    root.style.setProperty("--cc-input-border", "rgba(70, 78, 86, 0.16)");
-    root.style.setProperty("--cc-input-fg", "#1c2a3a");
+    root.style.setProperty("--cc-page", "#f6f3ed");
+    root.style.setProperty("--cc-page-fg", "#152033");
+    root.style.setProperty("--cc-muted", "#475569");
+    root.style.setProperty("--cc-muted-soft", "#64748b");
+    root.style.setProperty("--cc-header-bg", "rgba(255, 255, 255, 0.94)");
+    root.style.setProperty("--cc-panel", "rgba(255, 255, 255, 0.96)");
+    root.style.setProperty("--cc-panel-border", "rgba(51, 65, 85, 0.14)");
+    root.style.setProperty("--cc-input-bg", "#ffffff");
+    root.style.setProperty("--cc-input-border", "rgba(51, 65, 85, 0.16)");
+    root.style.setProperty("--cc-input-fg", "#152033");
     root.style.setProperty("--cc-nav-fg", "#334155");
     root.style.setProperty("--cc-title", "#152033");
     root.style.setProperty("--cc-section-label", "#0f766e");
@@ -63,7 +67,7 @@ export function applyUiAppearance(
     root.style.setProperty("--cc-accent-soft", "rgba(15, 118, 110, 0.12)");
     root.style.setProperty("--cc-page-glow", "transparent");
     root.style.setProperty("--cc-teal", "#0f766e");
-    root.style.setProperty("--cc-ocean", "#6d8294");
+    root.style.setProperty("--cc-ocean", "#3d6f8a");
   } else {
     root.style.setProperty("--cc-page", "#071018");
     root.style.setProperty("--cc-page-fg", "#e8eef5");
@@ -88,15 +92,16 @@ export function applyUiAppearance(
 }
 
 export function readStoredAppearance(): UiAppearanceId {
-  if (typeof window === "undefined") return "night";
+  if (typeof window === "undefined") return DEFAULT_UI_APPEARANCE;
   try {
     const raw = window.localStorage.getItem(UI_APPEARANCE_STORAGE_KEY);
     if (raw === "day" || raw === "night") return raw;
     // Fall back to map theme explorer choice for coherence
     const mapTheme = window.sessionStorage.getItem(VISUAL_THEME_STORAGE_KEY);
-    return appearanceForMapTheme(mapTheme);
+    if (mapTheme) return appearanceForMapTheme(mapTheme);
+    return DEFAULT_UI_APPEARANCE;
   } catch {
-    return "night";
+    return DEFAULT_UI_APPEARANCE;
   }
 }
 

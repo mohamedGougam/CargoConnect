@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -21,7 +22,9 @@ import {
 import {
   applyUiAppearance,
   appearanceForMapTheme,
+  mapThemeForAppearance,
   notifyAppearanceChange,
+  readStoredAppearance,
   UI_APPEARANCE_STORAGE_KEY,
 } from "@/lib/ui/appearance";
 
@@ -42,7 +45,7 @@ function readStoredTheme(): VisualThemeId {
   } catch {
     /* ignore */
   }
-  return DEFAULT_VISUAL_THEME_ID;
+  return mapThemeForAppearance(readStoredAppearance());
 }
 
 function detectLocalExplorer(): boolean {
@@ -55,15 +58,26 @@ function detectLocalExplorer(): boolean {
 }
 
 export function VisualThemeProvider({ children }: { children: ReactNode }) {
-  const [themeId, setThemeIdState] = useState<VisualThemeId>(DEFAULT_VISUAL_THEME_ID);
+  // Match SSR Day View on the first client render to avoid hydration mismatch.
+  const [themeId, setThemeIdState] = useState<VisualThemeId>(
+    DEFAULT_VISUAL_THEME_ID,
+  );
+  const [themeReady, setThemeReady] = useState(false);
   const [explorerEnabled, setExplorerEnabled] = useState(false);
 
-  useEffect(() => {
-    applyThemeCssVars(document.documentElement, resolveVisualTheme(themeId));
-  }, [themeId]);
+  useLayoutEffect(() => {
+    const stored = readStoredTheme();
+    setThemeIdState(stored);
+    applyThemeCssVars(document.documentElement, resolveVisualTheme(stored));
+    setThemeReady(true);
+  }, []);
 
   useEffect(() => {
-    setThemeIdState(readStoredTheme());
+    if (!themeReady) return;
+    applyThemeCssVars(document.documentElement, resolveVisualTheme(themeId));
+  }, [themeId, themeReady]);
+
+  useEffect(() => {
     if (detectLocalExplorer()) {
       setExplorerEnabled(true);
       return;

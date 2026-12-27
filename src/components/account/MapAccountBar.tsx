@@ -62,10 +62,16 @@ export function MapAccountBar() {
             color: "var(--cc-title, #fff)",
           }}
         >
-          <Link href="/account" className="block rounded-lg px-3 py-2 text-sm hover:bg-white/5">
+          <Link
+            href="/account"
+            className="block rounded-lg px-3 py-2 text-sm hover:bg-[color:color-mix(in_srgb,var(--cc-title)_6%,transparent)]"
+          >
             My Profile
           </Link>
-          <Link href="/account/settings" className="block rounded-lg px-3 py-2 text-sm hover:bg-white/5">
+          <Link
+            href="/account/settings"
+            className="block rounded-lg px-3 py-2 text-sm hover:bg-[color:color-mix(in_srgb,var(--cc-title)_6%,transparent)]"
+          >
             Account Settings
           </Link>
           <div className="px-1 pt-1">

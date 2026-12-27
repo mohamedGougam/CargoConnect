@@ -29,7 +29,7 @@ import { ensureMapLibreWorker } from "@/lib/map/setupWorker";
 import { registerVesselIcons } from "@/lib/map/vesselIcons";
 import { vesselMotionColorExpression } from "@/lib/maritime/vesselPresentation";
 import {
-  THEME_PREMIUM_MARITIME,
+  THEME_DAY_VIEW,
   type OverlayTheme,
 } from "@/lib/map/visualThemes";
 import {
@@ -76,6 +76,8 @@ interface MaritimeMapProps {
   highlightCandidatePortId?: string | null;
   relevantVesselIds?: string[];
   searchActive?: boolean;
+  /** Visual-only selected vessel id for the selection ring. */
+  selectedVesselId?: string | null;
   onVesselHover: (id: string | null, x: number, y: number) => void;
   onPortHover: (id: string | null, x: number, y: number) => void;
   onVesselClick: (id: string) => void;
@@ -134,6 +136,7 @@ export const MaritimeMap = memo(function MaritimeMap({
   highlightCandidatePortId = null,
   relevantVesselIds = [],
   searchActive = false,
+  selectedVesselId = null,
   onVesselHover,
   onPortHover,
   onVesselClick,
@@ -141,7 +144,7 @@ export const MaritimeMap = memo(function MaritimeMap({
   onMapClick,
   onViewportChange,
   onUserCameraChange,
-  visualTheme = THEME_PREMIUM_MARITIME,
+  visualTheme = THEME_DAY_VIEW,
   mapFoundationId = DEFAULT_MAP_FOUNDATION_ID,
   labelLanguage = null,
   focusPort = null,
@@ -165,6 +168,8 @@ export const MaritimeMap = memo(function MaritimeMap({
   const destinationPortIdRef = useRef(destinationPortId);
   const candidatePortIdsRef = useRef(candidatePortIds);
   const highlightCandidatePortIdRef = useRef(highlightCandidatePortId);
+  const selectedVesselIdRef = useRef(selectedVesselId);
+  selectedVesselIdRef.current = selectedVesselId;
   const corridorRef = useRef(corridor);
   const layersAttachedRef = useRef(false);
   const interactingRef = useRef(false);
@@ -503,6 +508,21 @@ export const MaritimeMap = memo(function MaritimeMap({
     searchActive,
   ]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !mapReady || !map.getLayer("cc-vessels-selected")) return;
+    map.setFilter(
+      "cc-vessels-selected",
+      selectedVesselId
+        ? [
+            "all",
+            ["!", ["has", "point_count"]],
+            ["==", ["get", "id"], selectedVesselId],
+          ]
+        : ["==", ["get", "id"], ""],
+    );
+  }, [selectedVesselId, mapReady]);
+
   // Fit camera to corridor when search becomes active
   useEffect(() => {
     const map = mapRef.current;
@@ -728,6 +748,7 @@ function addLayers(map: MapLibreMap, theme: OverlayTheme) {
   for (const id of [
     "cc-vessels-symbol",
     "cc-vessels-dot",
+    "cc-vessels-selected",
     "cc-vessels-halo",
     "cc-vessels-relevant-halo",
     "cc-vessels-cluster",
@@ -1180,6 +1201,22 @@ function addLayers(map: MapLibreMap, theme: OverlayTheme) {
     },
   });
 
+  if (theme.id === "day-view") {
+    map.addLayer({
+      id: "cc-vessels-selected",
+      type: "circle",
+      source: VESSELS_SOURCE,
+      filter: ["==", ["get", "id"], ""],
+      paint: {
+        "circle-radius": ["interpolate", ["linear"], ["zoom"], 2, 10, 5, 13, 7, 16],
+        "circle-color": "rgba(15, 118, 110, 0.08)",
+        "circle-stroke-color": "#0f766e",
+        "circle-stroke-width": 2.2,
+        "circle-opacity": 1,
+      },
+    });
+  }
+
   map.addLayer({
     id: "cc-vessels-dot",
     type: "circle",
@@ -1256,8 +1293,11 @@ function addLayers(map: MapLibreMap, theme: OverlayTheme) {
     paint: {
       "icon-color": vesselMotionColorExpression(theme.id === "day-view") as never,
       "text-color": v.labelColor,
+      "icon-halo-color":
+        theme.id === "day-view" ? "rgba(255,255,255,0.88)" : "rgba(0,0,0,0)",
+      "icon-halo-width": theme.id === "day-view" ? 1.15 : 0,
       "text-halo-color": v.labelHalo,
-      "text-halo-width": 1.1,
+      "text-halo-width": theme.id === "day-view" ? 1.45 : 1.1,
       "icon-opacity": [
         "case",
         ["==", ["get", "muted"], 1],

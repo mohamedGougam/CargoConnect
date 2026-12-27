@@ -138,10 +138,10 @@ export function AiAssistantBar({
           <button
             type="submit"
             disabled={isSearching || !value.trim()}
-            className="shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold tracking-wide transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+            className="cc-search-submit shrink-0 rounded-full px-3 py-1 text-[11px] font-semibold tracking-wide transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             style={{
-              background: "var(--cc-cta-bg, rgba(45,212,191,0.9))",
-              color: "var(--cc-cta-fg, #042f2e)",
+              background: "var(--cc-cta-bg, #0f766e)",
+              color: "var(--cc-cta-fg, #f8fafc)",
             }}
           >
             {isSearching ? "…" : "Search"}

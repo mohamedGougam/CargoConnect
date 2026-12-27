@@ -1,6 +1,36 @@
 @import "tailwindcss";
 
 :root {
+  --background: #7eb6d4;
+  --foreground: #152033;
+  --cc-teal: #0f766e;
+  --cc-ocean: #3d6f8a;
+  --cc-glass: rgba(255, 255, 255, 0.94);
+  --cc-chrome-border: rgba(51, 65, 85, 0.16);
+  --cc-chrome-shadow: 0 8px 22px rgba(21, 32, 51, 0.08);
+  --cc-vignette: rgba(70, 100, 120, 0.06);
+  --cc-sea-waves-opacity: 0.1;
+  /* Commercial / app chrome (Day default — Night overrides via data-cc-ui / JS) */
+  --cc-page: #f6f3ed;
+  --cc-page-fg: #152033;
+  --cc-muted: #475569;
+  --cc-muted-soft: #64748b;
+  --cc-header-bg: rgba(255, 255, 255, 0.94);
+  --cc-panel: rgba(255, 255, 255, 0.96);
+  --cc-panel-border: rgba(51, 65, 85, 0.14);
+  --cc-input-bg: #ffffff;
+  --cc-input-border: rgba(51, 65, 85, 0.16);
+  --cc-input-fg: #152033;
+  --cc-nav-fg: #334155;
+  --cc-title: #152033;
+  --cc-section-label: #0f766e;
+  --cc-cta-bg: #0f766e;
+  --cc-cta-fg: #f8fafc;
+  --cc-accent-soft: rgba(15, 118, 110, 0.12);
+  --cc-page-glow: transparent;
+}
+
+[data-cc-ui="night"] {
   --background: #071018;
   --foreground: #e8eef5;
   --cc-teal: #5eead4;
@@ -10,7 +40,6 @@
   --cc-chrome-shadow: 0 10px 32px rgba(0, 0, 0, 0.38);
   --cc-vignette: rgba(7, 16, 24, 0.28);
   --cc-sea-waves-opacity: 0;
-  /* Commercial / app chrome (Night default — Day overrides via JS) */
   --cc-page: #071018;
   --cc-page-fg: #e8eef5;
   --cc-muted: #94a3b8;
@@ -113,11 +142,11 @@ html.cc-drawer-open .maplibregl-ctrl-bottom-left {
 }
 
 .maplibregl-ctrl-group button span {
-  filter: invert(1) brightness(1.1);
+  filter: none;
 }
 
-[data-cc-ui="day"] .maplibregl-ctrl-group button span {
-  filter: none;
+[data-cc-ui="night"] .maplibregl-ctrl-group button span {
+  filter: invert(1) brightness(1.1);
 }
 
 .maplibregl-ctrl-attrib {
@@ -320,6 +349,11 @@ html.cc-drawer-open .maplibregl-ctrl-bottom-left {
   filter: brightness(1.05);
 }
 
+.cc-btn-primary:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--cc-teal, #0f766e) 70%, white);
+  outline-offset: 2px;
+}
+
 .cc-btn-primary:disabled {
   opacity: 0.5;
 }
@@ -343,5 +377,26 @@ html.cc-drawer-open .maplibregl-ctrl-bottom-left {
 
 [data-cc-ui="day"] .cc-labeled-upper {
   color: var(--cc-muted-soft, #64748b);
+}
+
+[data-cc-ui="day"] .cc-search-submit:hover:not(:disabled) {
+  filter: brightness(0.94);
+}
+
+[data-cc-ui="day"] .cc-search-submit:focus-visible {
+  outline: 2px solid #115e59;
+  outline-offset: 2px;
+}
+
+[data-cc-ui="day"] .cc-route-error-title {
+  color: #92400e;
+}
+
+[data-cc-ui="day"] .cc-route-error-body {
+  color: #9a3412;
+}
+
+[data-cc-ui="day"] .cc-route-error-meta {
+  color: #b45309;
 }
 

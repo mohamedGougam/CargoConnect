@@ -5,11 +5,13 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useState,
   type ReactNode,
 } from "react";
 import {
+  DEFAULT_UI_APPEARANCE,
   persistAppearance,
   readStoredAppearance,
   UI_APPEARANCE_EVENT,
@@ -24,13 +26,18 @@ type UiAppearanceContextValue = {
 const UiAppearanceContext = createContext<UiAppearanceContextValue | null>(null);
 
 export function UiAppearanceProvider({ children }: { children: ReactNode }) {
-  const [appearance, setAppearanceState] = useState<UiAppearanceId>("night");
+  // Match SSR Day default on the first client render; saved Night is applied
+  // before paint by the boot script, then synced here after hydration.
+  const [appearance, setAppearanceState] =
+    useState<UiAppearanceId>(DEFAULT_UI_APPEARANCE);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const initial = readStoredAppearance();
     setAppearanceState(initial);
     persistAppearance(initial);
+  }, []);
 
+  useEffect(() => {
     const onExternal = (event: Event) => {
       const next = (event as CustomEvent<UiAppearanceId>).detail;
       if (next === "day" || next === "night") {
@@ -62,7 +69,7 @@ export function useUiAppearance(): UiAppearanceContextValue {
   const ctx = useContext(UiAppearanceContext);
   if (!ctx) {
     return {
-      appearance: "night",
+      appearance: DEFAULT_UI_APPEARANCE,
       setAppearance: () => undefined,
     };
   }
